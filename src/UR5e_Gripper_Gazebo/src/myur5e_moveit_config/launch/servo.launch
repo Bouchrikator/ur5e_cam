@@ -1,0 +1,14 @@
+<launch>
+  <!-- Load MoveIt Servo parameters -->
+  <rosparam command="load"
+            file="$(find myur5e_moveit_config)/config/ur5e_servo.yaml"
+            ns="moveit_servo" />
+
+  <!-- Start Servo node -->
+  <node pkg="moveit_servo"
+        type="servo_node"
+        name="servo_server"
+        output="screen">
+    <param name="robot_description" value="$(param robot_description)" />
+  </node>
+</launch>

@@ -1,0 +1,56 @@
+<!-- ViSP-based 4-Point IBVS Demo Launch File -->
+<launch>
+    <!-- Camera parameters (from your wrist camera) -->
+    <arg name="cam_px" default="554.254691" />
+    <arg name="cam_py" default="554.254691" />
+    <arg name="cam_u0" default="320.5" />
+    <arg name="cam_v0" default="240.5" />
+
+    <!-- Control parameters -->
+    <arg name="lambda" default="0.5" />
+    <arg name="max_linear_vel" default="0.1" />
+    <arg name="max_angular_vel" default="0.2" />
+    <arg name="desired_depth" default="0.3" />
+    <arg name="cube_size" default="0.05" />
+
+    <!-- ViSP IBVS Node -->
+    <node name="ur5e_ibvs_visp" pkg="ur5e_ibvs" type="ur5e_ibvs_visp_node" output="screen">
+        <!-- Topics -->
+        <param name="image_topic" value="/myur5e/wrist_camera/wrist_image_raw" />
+        <param name="servo_topic" value="/servo_server/delta_twist_cmds" />
+        <param name="command_frame" value="camera_link" />
+
+        <!-- Camera intrinsics -->
+        <param name="cam_px" value="$(arg cam_px)" />
+        <param name="cam_py" value="$(arg cam_py)" />
+        <param name="cam_u0" value="$(arg cam_u0)" />
+        <param name="cam_v0" value="$(arg cam_v0)" />
+
+        <!-- Control parameters -->
+        <param name="lambda" value="$(arg lambda)" />
+        <param name="max_linear_vel" value="$(arg max_linear_vel)" />
+        <param name="max_angular_vel" value="$(arg max_angular_vel)" />
+        <param name="desired_depth" value="$(arg desired_depth)" />
+        <param name="cube_size" value="$(arg cube_size)" />
+
+        <!-- Detection thresholds -->
+        <param name="h_low1" value="0" />
+        <param name="h_high1" value="10" />
+        <param name="h_low2" value="170" />
+        <param name="h_high2" value="179" />
+        <param name="s_min" value="100" />
+        <param name="v_min" value="100" />
+        <param name="min_area" value="200" />
+
+        <!-- Convergence -->
+        <param name="convergence_threshold" value="0.02" />
+        <param name="max_lost_frames" value="15" />
+    </node>
+
+    <!-- Twist to Joint Trajectory converter -->
+    <node name="twist_to_joint_trajectory" pkg="twist_to_joint_trajectory" 
+          type="twist_to_joint_trajectory_node" output="screen">
+        <param name="vel_scale" value="0.5" />
+        <param name="dt" value="0.02" />
+    </node>
+</launch>

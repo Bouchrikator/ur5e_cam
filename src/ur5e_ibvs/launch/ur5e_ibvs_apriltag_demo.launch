@@ -1,0 +1,81 @@
+<!--
+  AprilTag IBVS Demo Launch File
+  
+  This launches:
+  1. AprilTag detector (apriltag_ros)
+  2. AprilTag IBVS node
+  3. Twist to joint trajectory converter
+  
+  Prerequisites:
+  - Gazebo simulation running with AprilTag model spawned
+  - Camera publishing images
+-->
+<launch>
+  <!-- Arguments -->
+  <arg name="camera_name"          default="/myur5e/wrist_camera" />
+  <arg name="image_topic"          default="$(arg camera_name)/wrist_image_raw" />
+  <arg name="camera_info_topic"    default="$(arg camera_name)/wrist_camera_info" />
+  
+  <arg name="target_tag_id"        default="0" />
+  <arg name="tag_size"             default="0.05" />
+  <arg name="desired_depth"        default="0.4" />
+  
+  <arg name="lambda"               default="0.3" />
+  <arg name="max_linear_vel"       default="0.05" />
+  <arg name="max_angular_vel"      default="0.1" />
+
+  <!-- ==================== AprilTag Detector ==================== -->
+  <node pkg="apriltag_ros" type="apriltag_ros_continuous_node" name="apriltag_detector" output="screen">
+    <!-- Remap topics -->
+    <remap from="image_rect" to="$(arg image_topic)" />
+    <remap from="camera_info" to="$(arg camera_info_topic)" />
+    
+    <!-- Load settings -->
+    <rosparam command="load" file="$(find ur5e_ibvs)/config/settings.yaml" />
+    <rosparam command="load" file="$(find ur5e_ibvs)/config/tags.yaml" />
+  </node>
+
+  <!-- ==================== AprilTag IBVS Node ==================== -->
+  <node pkg="ur5e_ibvs" type="ur5e_ibvs_apriltag_node" name="ibvs_apriltag" output="screen">
+    <param name="image_topic"          value="$(arg image_topic)" />
+    <param name="tag_detections_topic" value="/tag_detections" />
+    <param name="servo_topic"          value="/servo_server/delta_twist_cmds" />
+    <param name="command_frame"        value="camera_link" />
+    
+    <param name="target_tag_id"        value="$(arg target_tag_id)" />
+    <param name="tag_size"             value="$(arg tag_size)" />
+    <param name="desired_depth"        value="$(arg desired_depth)" />
+    
+    <param name="lambda"               value="$(arg lambda)" />
+    <param name="max_linear_vel"       value="$(arg max_linear_vel)" />
+    <param name="max_angular_vel"      value="$(arg max_angular_vel)" />
+    
+    <!-- Camera intrinsics -->
+    <param name="cam_fx"               value="554.254691" />
+    <param name="cam_fy"               value="554.254691" />
+    <param name="cam_cx"               value="320.5" />
+    <param name="cam_cy"               value="240.5" />
+    
+    <param name="convergence_threshold" value="0.02" />
+    <param name="max_lost_frames"      value="15" />
+    <param name="velocity_filter_alpha" value="0.2" />
+  </node>
+
+  <!-- ==================== Twist to Joint Trajectory ==================== -->
+  <node pkg="twist_to_joint_trajectory"
+        type="twist_to_joint_trajectory_node"
+        name="twist_to_joint_trajectory"
+        output="screen">
+    <param name="servo_topic"            value="/servo_server/delta_twist_cmds" />
+    <param name="joint_trajectory_topic" value="/myur5e_arm_controller/command" />
+    <param name="dt"                     value="0.05" />
+    <param name="vel_scale"              value="0.5" />
+    <param name="enabled"                value="true" />
+    <param name="damping"                value="0.15" />
+    <param name="joint_limit_margin"     value="0.3" />
+    <param name="null_space_gain"        value="0.5" />
+    <param name="base_link"              value="base_link" />
+    <param name="tip_link"               value="wrist_3_link" />
+  </node>
+
+</launch>

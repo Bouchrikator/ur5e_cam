@@ -1,0 +1,12 @@
+# Homogeneous transform from end-effector frame (e) to camera frame (c)
+# eMc is 4x4, row-major order.
+# For now identity → you MUST replace with your calibrated values.
+eMc:
+  rows: 4
+  cols: 4
+  data: [
+    1.0, 0.0, 0.0, 0.0,
+    0.0, 1.0, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.1,
+    0.0, 0.0, 0.0, 1.0
+  ]

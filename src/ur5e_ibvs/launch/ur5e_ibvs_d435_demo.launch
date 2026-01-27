@@ -1,0 +1,68 @@
+<?xml version="1.0"?>
+<launch>
+  <!-- D435 IBVS Demo Launch File -->
+  <!-- Uses Intel RealSense D435 depth for proper 4-point IBVS -->
+  
+  <!-- Arguments -->
+  <arg name="use_sim_time" default="true"/>
+  <arg name="lambda" default="0.2" doc="IBVS gain (lower = slower but more stable)"/>
+  <arg name="max_vel" default="0.05" doc="Maximum linear velocity (m/s)"/>
+  <arg name="max_rot" default="0.1" doc="Maximum angular velocity (rad/s)"/>
+  <arg name="desired_depth" default="0.35" doc="Desired distance to target (m)"/>
+  
+  <!-- Use simulation time -->
+  <param name="/use_sim_time" value="$(arg use_sim_time)" />
+  
+  <!-- D435 IBVS Node -->
+  <node pkg="ur5e_ibvs" type="ur5e_ibvs_d435_node" name="ur5e_ibvs_d435" output="screen">
+    
+    <!-- D435 Topics -->
+    <param name="color_topic" value="/d435/color/image_raw"/>
+    <param name="depth_topic" value="/d435/depth/image_raw"/>
+    <param name="camera_info_topic" value="/d435/color/camera_info"/>
+    
+    <!-- Camera intrinsics (will be overridden by camera_info) -->
+    <param name="cam_fx" value="462.0"/>
+    <param name="cam_fy" value="462.0"/>
+    <param name="cam_cx" value="320.5"/>
+    <param name="cam_cy" value="240.5"/>
+    
+    <!-- IBVS Parameters -->
+    <param name="lambda" value="$(arg lambda)"/>
+    <param name="max_vel" value="$(arg max_vel)"/>
+    <param name="max_rot" value="$(arg max_rot)"/>
+    <param name="desired_depth" value="$(arg desired_depth)"/>
+    <param name="max_lost_frames" value="10"/>
+    
+    <!-- HSV thresholds for red detection -->
+    <param name="h_low1" value="0"/>
+    <param name="h_high1" value="10"/>
+    <param name="h_low2" value="170"/>
+    <param name="h_high2" value="180"/>
+    <param name="s_min" value="100"/>
+    <param name="v_min" value="100"/>
+    <param name="min_area" value="100"/>
+    
+    <!-- Servo parameters -->
+    <param name="servo_topic" value="/servo_server/delta_twist_cmds"/>
+    <param name="command_frame" value="d435_depth_optical_frame"/>
+  </node>
+  
+  <!-- Twist to Joint Trajectory Converter -->
+  <node pkg="twist_to_joint_trajectory"
+        type="twist_to_joint_trajectory_node"
+        name="twist_to_joint_trajectory"
+        output="screen">
+    <param name="servo_topic"            value="/servo_server/delta_twist_cmds" />
+    <param name="joint_trajectory_topic" value="/myur5e_arm_controller/command" />
+    <param name="dt"                     value="0.05" />
+    <param name="vel_scale"              value="0.5" />
+    <param name="enabled"                value="true" />
+    <param name="damping"                value="0.15" />
+    <param name="joint_limit_margin"     value="0.3" />
+    <param name="null_space_gain"        value="0.5" />
+    <param name="base_link"              value="base_link" />
+    <param name="tip_link"               value="d435_depth_optical_frame" />
+  </node>
+  
+</launch>

@@ -1,0 +1,33 @@
+moveit_servo:
+  # Input: TwistStamped from your IBVS node
+  cartesian_command_in_topic: delta_twist_cmds
+  command_in_type: "twist"   # geometry_msgs/TwistStamped
+
+  # Output: joint trajectory to your arm controller
+  command_out_topic: "/myur5e_arm_controller/command"
+  command_out_type: "trajectory_msgs/JointTrajectory"
+
+  # Frames
+  command_frame: "camera_link"   # where your Twist is expressed
+  planning_frame: "base_link"    # MoveIt world frame
+
+  # Joint states
+  joint_topic: "/joint_states"
+
+  # General settings
+  publish_period: 0.01       # 100 Hz
+  linear_scale: 0.5
+  rotational_scale: 0.5
+  joint_limit_margin: 0.1
+
+  # Collision checking (you can tune later)
+  collision_check_rate: 50.0
+  self_collision_proximity_threshold: 0.01
+  scene_collision_proximity_threshold: 0.01
+  allow_collision_scaling: true
+  default_collision_scaling: 1.0
+
+  # Filters & limits
+  low_pass_filter_coeff: 2.0
+  max_joint_velocity: 1.0
+  max_joint_acceleration: 3.0

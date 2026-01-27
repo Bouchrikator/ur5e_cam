@@ -1,0 +1,38 @@
+# Build directories
+build/
+devel/
+logs/
+install/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# ROS generated files
+*.bag
+*.orig
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Data files (keep structure but ignore large data)
+# *.csv
+
+# Catkin tools
+.catkin_tools/
+.catkin_workspace
+
+# Compiled files
+*.o
+*.so
+*.a

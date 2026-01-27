@@ -1,0 +1,109 @@
+<launch>
+  <!-- 
+    TS-IBVS with Real-time Plotting
+    
+    Launches:
+    1. TS-IBVS node
+    2. Twist-to-JointTrajectory bridge
+    3. Real-time plotter for visualization
+    
+    Usage:
+      roslaunch ur5e_ibvs ur5e_ts_ibvs_plot.launch
+      roslaunch ur5e_ibvs ur5e_ts_ibvs_plot.launch method_name:=IBVS  # For standard IBVS
+  -->
+
+  <!-- Method name for plot title -->
+  <arg name="method_name" default="TS-IBVS" />
+  <arg name="plot_mode" default="realtime" />  <!-- realtime or ts -->
+  
+  <!-- IBVS-related args -->
+  <arg name="image_topic"   default="/myur5e/wrist_camera/wrist_image_raw" />
+  <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
+  <arg name="command_frame" default="d435_color_optical_frame" />
+
+  <!-- Bridge args -->
+  <arg name="start_twist_bridge" default="true" />
+  <arg name="bridge_dt"          default="0.05" />
+  <arg name="bridge_vel_scale"   default="1.0" />
+  
+  <!-- TS Parameters -->
+  <arg name="Z_min" default="0.2" />
+  <arg name="Z_max" default="1.0" />
+  <arg name="lambda_1" default="0.7" />
+  <arg name="lambda_2" default="0.3" />
+
+  <!-- Twist -> JointTrajectory bridge node -->
+  <group if="$(arg start_twist_bridge)">
+    <node pkg="twist_to_joint_trajectory"
+          type="twist_to_joint_trajectory_node"
+          name="twist_to_joint_trajectory"
+          output="screen">
+      <param name="servo_topic"            value="$(arg servo_topic)" />
+      <param name="joint_trajectory_topic" value="/myur5e_arm_controller/command" />
+      <param name="dt"                     value="$(arg bridge_dt)" />
+      <param name="vel_scale"              value="$(arg bridge_vel_scale)" />
+      <param name="enabled"                value="true" />
+      <param name="damping"                value="0.1" />
+      <param name="joint_limit_margin"     value="0.25" />
+      <param name="null_space_gain"        value="0.8" />
+      <param name="base_link"              value="base_link" />
+      <param name="tip_link"               value="wrist_3_link" />
+    </node>
+  </group>
+
+  <!-- TS-IBVS node -->
+  <node pkg="ur5e_ibvs"
+        type="ur5e_ts_ibvs_node"
+        name="ur5e_ts_ibvs"
+        output="screen">
+    <param name="image_topic"   value="$(arg image_topic)" />
+    <param name="servo_topic"   value="$(arg servo_topic)" />
+    <param name="command_frame" value="$(arg command_frame)" />
+
+    <!-- Camera intrinsics -->
+    <param name="cam_px" value="554.254691191187" />
+    <param name="cam_py" value="554.254691191187" />
+    <param name="cam_u0" value="320.5" />
+    <param name="cam_v0" value="240.5" />
+
+    <!-- Target parameters -->
+    <param name="cube_size" value="0.05" />
+    <param name="desired_Z" value="0.4" />
+    <param name="error_threshold" value="0.0003" />
+    
+    <!-- TS Parameters -->
+    <param name="Z_min" value="$(arg Z_min)" />
+    <param name="Z_max" value="$(arg Z_max)" />
+    <param name="lambda_1" value="$(arg lambda_1)" />
+    <param name="lambda_2" value="$(arg lambda_2)" />
+    <param name="membership_type" value="0" />
+    
+    <!-- Velocity limits -->
+    <param name="max_linear_vel" value="0.1" />
+    <param name="max_angular_vel" value="0.3" />
+
+    <!-- Target detection -->
+    <param name="max_lost_frames" value="10" />
+    <param name="edge_margin" value="50.0" />
+    <param name="h_low1"  value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2"  value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min"   value="100" />
+    <param name="v_min"   value="100" />
+    <param name="min_area" value="100.0" />
+  </node>
+
+  <!-- Real-time plotter -->
+  <node pkg="ur5e_ibvs"
+        type="plot_ts_ibvs.py"
+        name="ts_ibvs_plotter"
+        output="screen">
+    <param name="method_name" value="$(arg method_name)" />
+    <param name="max_points" value="2000" />
+    <param name="save_on_converge" value="true" />
+    <param name="output_dir" value="$(find ur5e_ibvs)/data" />
+    <param name="convergence_threshold" value="0.0003" />
+  </node>
+
+</launch>

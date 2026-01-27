@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!-- 
+  Launch file for IBVS visual servoing WITHOUT MoveIt.
+  This avoids the controller conflict between MoveIt and the twist bridge.
+  
+  Usage:
+    Terminal 1: roslaunch myur5e_gazebo myur5e_ibvs_only.launch
+    Terminal 2: rosrun gazebo_ros spawn_model -sdf -file $(rospack find ur5e_ibvs)/models/red_cube.sdf -model red_cube -x 0.4 -y 0.0 -z 0.70
+    Terminal 3: roslaunch ur5e_ibvs ur5e_ibvs_demo.launch
+-->
+<launch>
+  <arg name="limited" default="false" doc="If true, limits joint range [-PI, PI] on all joints." />
+  <arg name="paused" default="false" doc="Starts gazebo in paused mode" />
+  <arg name="gui" default="True" doc="Starts gazebo gui" />
+  <arg name="use_sim_time" default="true"/>
+  <arg name="headless" default="true"/>
+  <arg name="debug" default="false"/>
+  
+  <!-- startup simulated world -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name" default="$(find myur5e_gazebo)/worlds/myur5e_setup.world"/>
+    <arg name="paused" value="$(arg paused)"/>
+    <arg name="gui" value="$(arg gui)"/>
+    <arg name="use_sim_time" value="$(arg use_sim_time)"/>
+    <arg name="headless" value="$(arg headless)"/>
+    <arg name="debug" value="$(arg debug)"/>
+  </include>
+
+  <env name="ROSCONSOLE_CONFIG_FILE" value="$(find myur5e_description)/cfg/custom_rosconsole.conf"/>
+
+  <!-- send robot urdf to param server -->
+  <param name="robot_description" command="$(find xacro)/xacro --inorder '$(find myur5e_description)/urdf/myur5e_robot.urdf.xacro'" />
+  
+  <!-- push robot_description to factory and spawn robot in gazebo -->
+  <node name="spawn_gazebo_model" pkg="gazebo_ros" type="spawn_model" args="-urdf -param robot_description -model robot" respawn="false" output="screen" />
+
+  <!-- load controllers - these are NEEDED for the twist bridge to work -->
+  <!-- NOTE: myur5e_controllers.launch already includes robot_state_publisher -->
+  <include file="$(find myur5e_gazebo)/launch/myur5e_controllers.launch" />
+
+  <!-- NOTE: NO MoveIt! We want direct control via the twist bridge for IBVS -->
+  <!-- The twist_to_joint_trajectory bridge will publish directly to /myur5e_arm_controller/command -->
+
+</launch>

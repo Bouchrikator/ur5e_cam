@@ -1,0 +1,90 @@
+<launch>
+  <!-- ============================================================ -->
+  <!-- Full IBVS Demo with Proper Interaction Matrix                -->
+  <!-- Implements classical IBVS: v = -λ * L+ * e                   -->
+  <!-- Reference: Chaumette & Hutchinson, IEEE R&A Mag 2006         -->
+  <!-- ============================================================ -->
+
+  <!-- IBVS args -->
+  <arg name="image_topic"   default="/myur5e/wrist_camera/wrist_image_raw" />
+  <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
+  <arg name="command_frame" default="camera_link" />
+
+  <!-- Interaction matrix type: "current", "desired", or "mean" -->
+  <arg name="interaction_matrix_type" default="current" />
+
+  <!-- Bridge args -->
+  <arg name="start_twist_bridge" default="true" />
+  <arg name="bridge_dt"          default="0.05" />
+  <arg name="bridge_vel_scale"   default="1.0" />
+  <arg name="bridge_enabled"     default="true" />
+  <arg name="bridge_damping"     default="0.1" />
+  
+  <!-- Kinematic optimization params -->
+  <arg name="joint_limit_margin" default="0.25" />
+  <arg name="null_space_gain"    default="0.8" />
+
+  <!-- Twist -> JointTrajectory bridge node -->
+  <group if="$(arg start_twist_bridge)">
+    <node pkg="twist_to_joint_trajectory"
+          type="twist_to_joint_trajectory_node"
+          name="twist_to_joint_trajectory"
+          output="screen">
+      <param name="servo_topic"            value="$(arg servo_topic)" />
+      <param name="command_frame"          value="$(arg command_frame)" />
+      <param name="ee_link"                value="camera_link" />
+      <param name="robot_description"      value="/myur5e/robot_description" />
+      <param name="joint_states_topic"     value="/myur5e/joint_states" />
+      <param name="trajectory_topic"       value="/myur5e/pos_joint_traj_controller/command" />
+      <param name="dt"                     value="$(arg bridge_dt)" />
+      <param name="velocity_scaling"       value="$(arg bridge_vel_scale)" />
+      <param name="enabled"                value="$(arg bridge_enabled)" />
+      <param name="damping"                value="$(arg bridge_damping)" />
+      <param name="joint_limit_margin"     value="$(arg joint_limit_margin)" />
+      <param name="null_space_gain"        value="$(arg null_space_gain)" />
+    </node>
+  </group>
+
+  <!-- Full IBVS Node -->
+  <node pkg="ur5e_ibvs"
+        type="ur5e_ibvs_full_node"
+        name="ur5e_ibvs_full"
+        output="screen">
+    <param name="image_topic"   value="$(arg image_topic)" />
+    <param name="servo_topic"   value="$(arg servo_topic)" />
+    <param name="command_frame" value="$(arg command_frame)" />
+
+    <!-- Camera intrinsics -->
+    <param name="cam_px" value="600.0" />
+    <param name="cam_py" value="600.0" />
+    <param name="cam_u0" value="320.0" />
+    <param name="cam_v0" value="240.0" />
+
+    <!-- Control gains -->
+    <param name="lambda"          value="0.5" />   <!-- Main control gain -->
+    <param name="max_linear_vel"  value="0.15" />  <!-- Max linear velocity (m/s) -->
+    <param name="max_angular_vel" value="0.3" />   <!-- Max angular velocity (rad/s) -->
+
+    <!-- Target parameters -->
+    <param name="cube_size"     value="0.02" />    <!-- Cube size in meters -->
+    <param name="desired_depth" value="0.3" />     <!-- Desired depth Z* (m) -->
+    
+    <!-- Interaction matrix type: "current", "desired", or "mean" -->
+    <param name="interaction_matrix_type" value="$(arg interaction_matrix_type)" />
+    
+    <!-- Convergence -->
+    <param name="convergence_threshold" value="0.01" />
+
+    <!-- Target recovery -->
+    <param name="max_lost_frames" value="10" />
+
+    <!-- Red detection thresholds -->
+    <param name="h_low1"   value="0" />
+    <param name="h_high1"  value="10" />
+    <param name="h_low2"   value="170" />
+    <param name="h_high2"  value="179" />
+    <param name="s_min"    value="100" />
+    <param name="v_min"    value="100" />
+    <param name="min_area" value="30.0" />
+  </node>
+</launch>

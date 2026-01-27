@@ -1,0 +1,18 @@
+# AprilTag detection settings for apriltag_ros
+
+# Tag family (36h11 is recommended)
+tag_family: 'tag36h11'
+
+# Tag detection parameters
+tag_threads: 2
+tag_decimate: 1.0
+tag_blur: 0.0
+tag_refine_edges: 1
+tag_debug: 0
+
+# Pose estimation
+max_hamming: 0  # Only accept perfect detections
+z_up: true      # Z-axis points up from tag
+
+# Output
+publish_tf: true

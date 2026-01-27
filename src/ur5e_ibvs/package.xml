@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>ur5e_ibvs</name>
+  <version>0.0.1</version>
+  <description>IBVS eye-in-hand controller for UR5e wrist camera in Gazebo using ViSP</description>
+
+  <maintainer email="miko.boucherika@gmail.com">Your Name</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <!-- These names must match EXACTLY those of CMakeLists.txt -->
+  <depend>roscpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>image_transport</depend>
+  <depend>cv_bridge</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
+  <depend>tf2_geometry_msgs</depend>
+  <depend>visp_bridge</depend>
+  <depend>apriltag_ros</depend>
+
+  <!-- ViSP / vision (provided by apt: ros-noetic-vision-visp) -->
+  <exec_depend>vision_visp</exec_depend>
+  <exec_depend>visp</exec_depend>
+
+  <export/>
+</package>

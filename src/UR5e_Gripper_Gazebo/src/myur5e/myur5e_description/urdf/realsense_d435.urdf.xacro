@@ -1,0 +1,303 @@
+<?xml version="1.0"?>
+<!--
+  Intel RealSense D435 Camera for Gazebo Simulation
+  
+  This simulates the D435 with:
+  - RGB camera (1920x1080 @ 30fps, but using 640x480 for performance)
+  - Depth camera (1280x720, but using 640x480 for performance)  
+  - Infrared cameras (left and right)
+  
+  D435 Specifications:
+  - Depth FOV: 87° x 58°
+  - RGB FOV: 69.4° x 42.5°
+  - Depth range: 0.1m to 10m
+  - Baseline: 50mm (between IR cameras)
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="realsense_d435">
+
+  <!-- D435 physical dimensions -->
+  <xacro:property name="d435_cam_depth" value="0.0245"/>
+  <xacro:property name="d435_cam_width" value="0.090"/>
+  <xacro:property name="d435_cam_height" value="0.025"/>
+  <xacro:property name="d435_cam_mass" value="0.072"/>
+  
+  <!-- Wrist mount dimensions -->
+  <xacro:property name="wrist_radius" value="0.04"/>
+  <xacro:property name="wrist_length" value="0.01"/>
+
+  <xacro:macro name="realsense_d435" params="parent *origin">
+    
+    <!-- Wrist attachment link (same as before for gripper mounting) -->
+    <link name="wrist_attach">
+      <visual>
+        <origin xyz="${wrist_length/2} 0 0.0" rpy="0 ${pi/2} 0"/>
+        <geometry>
+          <cylinder radius="${wrist_radius}" length="${wrist_length}"/>
+        </geometry>
+        <material name="DarkGray">
+          <color rgba="0.3 0.3 0.3 1"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="${wrist_length/2} 0 0.0" rpy="0 ${pi/2} 0"/>
+        <geometry>
+          <cylinder radius="${wrist_radius}" length="${wrist_length}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="${wrist_length/2} 0 0" rpy="0 ${pi/2} 0"/>
+        <mass value="0.01"/>
+        <inertia ixx="1.0" ixy="0.0" ixz="0.0" iyy="100.0" iyz="0.0" izz="1.0"/>
+      </inertial>
+    </link>
+
+    <gazebo reference="wrist_attach">
+      <material>Gazebo/FlatBlack</material>
+    </gazebo>
+
+    <joint name="wrist_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="wrist_attach"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+
+    <!-- RealSense D435 Camera Body -->
+    <joint name="d435_camera_joint" type="fixed">
+      <origin xyz="${wrist_length/2} 0 ${-wrist_radius - d435_cam_height/2 - 0.005}" rpy="0 0 0"/>
+      <parent link="wrist_attach"/>
+      <child link="d435_camera_link"/>
+    </joint>
+
+    <link name="d435_camera_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="${d435_cam_depth} ${d435_cam_width} ${d435_cam_height}"/>
+        </geometry>
+        <material name="CameraGray">
+          <color rgba="0.4 0.4 0.4 1"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="${d435_cam_depth} ${d435_cam_width} ${d435_cam_height}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="${d435_cam_mass}"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <inertia ixx="0.00001" ixy="0" ixz="0" iyy="0.00001" iyz="0" izz="0.00001"/>
+      </inertial>
+    </link>
+
+    <gazebo reference="d435_camera_link">
+      <material>Gazebo/DarkGrey</material>
+    </gazebo>
+
+    <!-- ============================================= -->
+    <!-- Camera Optical Frames                         -->
+    <!-- ============================================= -->
+    
+    <!-- Depth (IR) optical frame - main reference for depth data -->
+    <!-- The depth sensor is offset from center by ~17.5mm (half of 35mm to left IR) -->
+    <joint name="d435_depth_joint" type="fixed">
+      <origin xyz="0 0.0175 0" rpy="0 0 0"/>
+      <parent link="d435_camera_link"/>
+      <child link="d435_depth_frame"/>
+    </joint>
+    <link name="d435_depth_frame"/>
+
+    <joint name="d435_depth_optical_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+      <parent link="d435_depth_frame"/>
+      <child link="d435_depth_optical_frame"/>
+    </joint>
+    <link name="d435_depth_optical_frame"/>
+
+    <!-- RGB Color optical frame - offset from depth by ~14.75mm -->
+    <joint name="d435_color_joint" type="fixed">
+      <origin xyz="0 -0.01475 0" rpy="0 0 0"/>
+      <parent link="d435_depth_frame"/>
+      <child link="d435_color_frame"/>
+    </joint>
+    <link name="d435_color_frame"/>
+
+    <joint name="d435_color_optical_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+      <parent link="d435_color_frame"/>
+      <child link="d435_color_optical_frame"/>
+    </joint>
+    <link name="d435_color_optical_frame"/>
+
+    <!-- Left IR camera frame -->
+    <joint name="d435_left_ir_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <parent link="d435_depth_frame"/>
+      <child link="d435_left_ir_frame"/>
+    </joint>
+    <link name="d435_left_ir_frame"/>
+
+    <joint name="d435_left_ir_optical_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+      <parent link="d435_left_ir_frame"/>
+      <child link="d435_left_ir_optical_frame"/>
+    </joint>
+    <link name="d435_left_ir_optical_frame"/>
+
+    <!-- Right IR camera frame (50mm baseline) -->
+    <joint name="d435_right_ir_joint" type="fixed">
+      <origin xyz="0 -0.05 0" rpy="0 0 0"/>
+      <parent link="d435_depth_frame"/>
+      <child link="d435_right_ir_frame"/>
+    </joint>
+    <link name="d435_right_ir_frame"/>
+
+    <joint name="d435_right_ir_optical_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+      <parent link="d435_right_ir_frame"/>
+      <child link="d435_right_ir_optical_frame"/>
+    </joint>
+    <link name="d435_right_ir_optical_frame"/>
+
+    <!-- Legacy camera_link for backward compatibility -->
+    <joint name="camera_link_joint" type="fixed">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <parent link="d435_color_frame"/>
+      <child link="camera_link"/>
+    </joint>
+    <link name="camera_link"/>
+
+    <!-- ============================================= -->
+    <!-- Gazebo RGB-D Camera Plugin (Depth + Color)    -->
+    <!-- ============================================= -->
+    
+    <gazebo reference="d435_depth_frame">
+      <sensor type="depth" name="d435_depth_sensor">
+        <always_on>true</always_on>
+        <update_rate>30.0</update_rate>
+        <camera name="d435_depth">
+          <!-- D435 Depth FOV: 87° x 58° -->
+          <horizontal_fov>1.518</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.1</near>
+            <far>10.0</far>
+          </clip>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.005</stddev>
+          </noise>
+        </camera>
+        <plugin name="d435_depth_controller" filename="libgazebo_ros_openni_kinect.so">
+          <alwaysOn>true</alwaysOn>
+          <updateRate>30.0</updateRate>
+          <cameraName>d435</cameraName>
+          <imageTopicName>color/image_raw</imageTopicName>
+          <cameraInfoTopicName>color/camera_info</cameraInfoTopicName>
+          <depthImageTopicName>depth/image_raw</depthImageTopicName>
+          <depthImageCameraInfoTopicName>depth/camera_info</depthImageCameraInfoTopicName>
+          <pointCloudTopicName>depth/points</pointCloudTopicName>
+          <frameName>d435_depth_optical_frame</frameName>
+          <pointCloudCutoff>0.1</pointCloudCutoff>
+          <pointCloudCutoffMax>10.0</pointCloudCutoffMax>
+          <distortionK1>0.0</distortionK1>
+          <distortionK2>0.0</distortionK2>
+          <distortionK3>0.0</distortionK3>
+          <distortionT1>0.0</distortionT1>
+          <distortionT2>0.0</distortionT2>
+          <!-- Simulated D435 intrinsics at 640x480 -->
+          <CxPrime>320.5</CxPrime>
+          <Cx>320.5</Cx>
+          <Cy>240.5</Cy>
+          <focalLength>385.0</focalLength>
+          <hackBaseline>0.05</hackBaseline>
+        </plugin>
+      </sensor>
+    </gazebo>
+
+    <!-- ============================================= -->
+    <!-- Separate RGB Camera (for aligned color)       -->
+    <!-- ============================================= -->
+    
+    <gazebo reference="d435_color_frame">
+      <sensor type="camera" name="d435_color_sensor">
+        <always_on>true</always_on>
+        <update_rate>30.0</update_rate>
+        <camera name="d435_color">
+          <!-- D435 Color FOV: 69.4° x 42.5° -->
+          <horizontal_fov>1.211</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.1</near>
+            <far>10.0</far>
+          </clip>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.007</stddev>
+          </noise>
+        </camera>
+        <plugin name="d435_color_controller" filename="libgazebo_ros_camera.so">
+          <alwaysOn>true</alwaysOn>
+          <updateRate>30.0</updateRate>
+          <cameraName>d435</cameraName>
+          <imageTopicName>aligned_color/image_raw</imageTopicName>
+          <cameraInfoTopicName>aligned_color/camera_info</cameraInfoTopicName>
+          <frameName>d435_color_optical_frame</frameName>
+          <hackBaseline>0.0</hackBaseline>
+          <distortionK1>0.0</distortionK1>
+          <distortionK2>0.0</distortionK2>
+          <distortionK3>0.0</distortionK3>
+          <distortionT1>0.0</distortionT1>
+          <distortionT2>0.0</distortionT2>
+        </plugin>
+      </sensor>
+    </gazebo>
+
+    <!-- Keep the old topic for backward compatibility with existing IBVS code -->
+    <gazebo reference="d435_color_frame">
+      <sensor type="camera" name="wrist_camera_compat">
+        <always_on>true</always_on>
+        <update_rate>20.0</update_rate>
+        <camera name="wrist_cam_compat">
+          <horizontal_fov>1.211</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.1</near>
+            <far>10.0</far>
+          </clip>
+        </camera>
+        <plugin name="wrist_camera_compat_controller" filename="libgazebo_ros_camera.so">
+          <alwaysOn>true</alwaysOn>
+          <updateRate>20.0</updateRate>
+          <cameraName>myur5e/wrist_camera</cameraName>
+          <imageTopicName>wrist_image_raw</imageTopicName>
+          <cameraInfoTopicName>wrist_camera_info</cameraInfoTopicName>
+          <frameName>d435_color_optical_frame</frameName>
+          <hackBaseline>0.0</hackBaseline>
+          <distortionK1>0.0</distortionK1>
+          <distortionK2>0.0</distortionK2>
+          <distortionK3>0.0</distortionK3>
+          <distortionT1>0.0</distortionT1>
+          <distortionT2>0.0</distortionT2>
+        </plugin>
+      </sensor>
+    </gazebo>
+
+  </xacro:macro>
+
+</robot>

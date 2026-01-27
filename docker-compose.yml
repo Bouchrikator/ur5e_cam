@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  ur5e_ibvs:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ur5e_ibvs:noetic
+    container_name: ur5e_ibvs_container
+    
+    # Enable GUI applications (Gazebo, RViz, etc.)
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+    
+    # Mount X11 socket for GUI
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/root/.Xauthority:rw
+      # Optional: Mount workspace for development (uncomment if needed)
+      # - ./src:/catkin_ws/src:rw
+    
+    # Network settings
+    network_mode: host
+    
+    # For GPU support (NVIDIA)
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    
+    # Keep container running
+    stdin_open: true
+    tty: true
+    
+    # Privileged mode for hardware access (if needed)
+    privileged: true
+
+  # Alternative service without NVIDIA GPU
+  ur5e_ibvs_nogpu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ur5e_ibvs:noetic
+    container_name: ur5e_ibvs_container_nogpu
+    
+    environment:
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+    
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${HOME}/.Xauthority:/root/.Xauthority:rw
+    
+    network_mode: host
+    stdin_open: true
+    tty: true
+    privileged: true

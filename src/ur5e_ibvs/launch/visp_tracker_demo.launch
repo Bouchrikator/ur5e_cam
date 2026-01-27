@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<!-- 
+  visp_tracker launch file for tracking red cube with UR5e wrist camera
+  
+  The visp_tracker performs model-based 3D tracking and publishes:
+  - /tracker_mbt/object_position (geometry_msgs/PoseStamped) - object pose
+  - /tracker_mbt/object_position_covariance (geometry_msgs/PoseWithCovarianceStamped)
+  - /tracker_mbt/moving_edge_sites (visp_tracker/MovingEdgeSites) - edge tracking points
+  - /tracker_mbt/klt_points (visp_tracker/KltPoints) - KLT tracking points
+  
+  Services:
+  - /tracker_mbt/init_tracker - Initialize with 3D-2D point correspondences
+-->
+
+<launch>
+  <!-- Model location - use file:// prefix as required by resource_retriever -->
+  <arg name="model_path" default="file://$(find ur5e_ibvs)/models" />
+  <arg name="model_name" default="red_cube" />
+  
+  <!-- Tracker type: mbt (edge-based), klt (keypoint), mbt+klt (hybrid) -->
+  <arg name="tracker_type" default="mbt+klt" />
+  
+  <!-- Relay the image topic: visp_tracker expects image_rect -->
+  <node pkg="topic_tools" type="relay" name="image_relay"
+        args="/myur5e/wrist_camera/wrist_image_raw /myur5e/wrist_camera/image_rect" />
+  
+  <!-- Relay the camera_info topic -->
+  <node pkg="topic_tools" type="relay" name="camera_info_relay"
+        args="/myur5e/wrist_camera/wrist_camera_info /myur5e/wrist_camera/camera_info" />
+  
+  <!-- Launch the ViSP tracker node -->
+  <node pkg="visp_tracker" type="tracker" name="tracker_mbt" output="screen">
+    <param name="camera_prefix" value="/myur5e/wrist_camera" />
+    <param name="tracker_type" value="$(arg tracker_type)" />
+  </node>
+  
+  <!-- Launch the tracker client (GUI for initialization) -->
+  <node pkg="visp_tracker" type="visp_tracker_client" name="tracker_mbt_client" output="screen">
+    <param name="model_path" value="$(arg model_path)" />
+    <param name="model_name" value="$(arg model_name)" />
+    <param name="tracker_type" value="$(arg tracker_type)" />
+    <param name="frame_size" value="0.05" />
+    
+    <!-- Load tracker parameters -->
+    <rosparam file="$(find ur5e_ibvs)/models/red_cube/tracker.yaml" />
+  </node>
+  
+  <!-- Launch the viewer to see tracking results -->
+  <node pkg="visp_tracker" type="visp_tracker_viewer" name="tracker_mbt_viewer" output="screen">
+    <param name="frame_size" value="0.05" />
+    <param name="tracker_name" value="tracker_mbt" />
+    
+    <!-- Remap image topic for viewer -->
+    <remap from="image_rect" to="/myur5e/wrist_camera/image_rect"/>
+    <remap from="camera_info" to="/myur5e/wrist_camera/wrist_camera_info"/>
+  </node>
+
+</launch>

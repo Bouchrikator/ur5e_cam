@@ -1,0 +1,68 @@
+<!-- Launch file for ViSP-based IBVS using vpServo -->
+<launch>
+  <!-- Arguments -->
+  <arg name="tag_size" default="0.05"/>
+  <arg name="desired_depth" default="0.6"/>
+  <!-- Lambda: Higher = faster convergence. Using adaptive gain: lambda(0)=0.7, lambda(inf)=0.3, slope=30 -->
+  <arg name="lambda" default="0.5"/>
+  <arg name="max_linear_vel" default="0.15"/>
+  <arg name="max_angular_vel" default="0.25"/>
+  <arg name="target_tag_id" default="0"/>
+  <!-- Convergence threshold in pixels - set very low for near-zero error -->
+  <arg name="convergence_threshold" default="2.0"/>
+  
+  <!-- Camera parameters (D435) -->
+  <arg name="cam_fx" default="385.0"/>
+  <arg name="cam_fy" default="385.0"/>
+  <arg name="cam_cx" default="320.5"/>
+  <arg name="cam_cy" default="240.5"/>
+  
+  <!-- Frame names -->
+  <arg name="camera_frame" default="d435_color_optical_frame"/>
+  <arg name="servo_topic" default="/servo_server/delta_twist_cmds"/>
+  
+  <!-- Camera topics -->
+  <arg name="camera_name" default="d435"/>
+  <arg name="image_topic" default="/$(arg camera_name)/color/image_raw"/>
+  <arg name="camera_info_topic" default="/$(arg camera_name)/color/camera_info"/>
+  
+  <!-- AprilTag Continuous Detection -->
+  <node pkg="apriltag_ros" type="apriltag_ros_continuous_node" name="apriltag_ros" 
+        output="screen" clear_params="true">
+    <remap from="image_rect" to="$(arg image_topic)"/>
+    <remap from="camera_info" to="$(arg camera_info_topic)"/>
+    <rosparam command="load" file="$(find ur5e_ibvs)/config/apriltag_settings.yaml"/>
+    <rosparam command="load" file="$(find ur5e_ibvs)/config/apriltag_tags.yaml"/>
+  </node>
+  
+  <!-- Launch twist_to_joint_trajectory node -->
+  <node name="twist_to_joint_trajectory" pkg="twist_to_joint_trajectory" type="twist_to_joint_trajectory_node" output="screen">
+    <param name="tip_link" value="$(arg camera_frame)"/>
+    <param name="control_rate" value="100.0"/>
+    <param name="joint_state_topic" value="/joint_states"/>
+    <param name="twist_topic" value="$(arg servo_topic)"/>
+    <param name="trajectory_topic" value="/ur5e_controller/command"/>
+    <param name="max_linear_velocity" value="$(arg max_linear_vel)"/>
+    <param name="max_angular_velocity" value="$(arg max_angular_vel)"/>
+    <param name="trajectory_duration" value="0.1"/>
+    <param name="velocity_scale" value="1.0"/>
+  </node>
+  
+  <!-- Launch ViSP IBVS node -->
+  <node name="ur5e_visp_ibvs" pkg="ur5e_ibvs" type="ur5e_visp_ibvs_node" output="screen">
+    <param name="tag_size" value="$(arg tag_size)"/>
+    <param name="desired_depth" value="$(arg desired_depth)"/>
+    <param name="lambda" value="$(arg lambda)"/>
+    <param name="max_linear_vel" value="$(arg max_linear_vel)"/>
+    <param name="max_angular_vel" value="$(arg max_angular_vel)"/>
+    <param name="convergence_threshold" value="$(arg convergence_threshold)"/>
+    <param name="target_tag_id" value="$(arg target_tag_id)"/>
+    <param name="camera_frame" value="$(arg camera_frame)"/>
+    <param name="servo_topic" value="$(arg servo_topic)"/>
+    <param name="image_topic" value="$(arg image_topic)"/>
+    <param name="cam_fx" value="$(arg cam_fx)"/>
+    <param name="cam_fy" value="$(arg cam_fy)"/>
+    <param name="cam_cx" value="$(arg cam_cx)"/>
+    <param name="cam_cy" value="$(arg cam_cy)"/>
+  </node>
+</launch>

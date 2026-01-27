@@ -1,0 +1,38 @@
+# Build directories
+build/
+devel/
+logs/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# ROS generated files
+*.bag
+*.orig
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore
+
+# Docker
+docker-compose.override.yml
+
+# Data files (optional - remove if you want to include them)
+*.csv
+
+# Documentation build
+doc/_build/

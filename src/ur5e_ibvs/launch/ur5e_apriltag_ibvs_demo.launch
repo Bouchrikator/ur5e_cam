@@ -1,0 +1,97 @@
+<!-- 
+  AprilTag IBVS Demo Launch File
+  
+  This launch file starts:
+  1. apriltag_ros continuous detection
+  2. AprilTag IBVS node
+  3. MoveIt Servo for twist command execution
+
+  Usage:
+    roslaunch ur5e_ibvs ur5e_apriltag_ibvs_demo.launch
+    
+  Services:
+    - /ur5e_apriltag_ibvs/teach_desired : Store current pose as desired
+    - /ur5e_apriltag_ibvs/reset_desired : Reset to default centered pose
+-->
+<launch>
+  <!-- AprilTag parameters -->
+  <arg name="tag_id" default="0"/>
+  <arg name="tag_size" default="0.05"/>  <!-- 5cm tag -->
+  
+  <!-- Camera parameters -->
+  <arg name="camera_name" default="d435"/>
+  <arg name="image_topic" default="/$(arg camera_name)/color/image_raw"/>
+  <arg name="camera_info_topic" default="/$(arg camera_name)/color/camera_info"/>
+  
+  <!-- Control parameters -->
+  <arg name="lambda" default="0.1"/>
+  <arg name="max_linear_vel" default="0.08"/>
+  <arg name="max_angular_vel" default="0.12"/>
+  <arg name="convergence_threshold" default="8.0"/>
+  
+  <!-- Frame parameters -->
+  <arg name="camera_frame" default="d435_color_optical_frame"/>
+  <arg name="command_frame" default="$(arg camera_frame)"/>  <!-- Use camera optical frame for commands -->
+  
+  <!-- ============================================ -->
+  <!-- AprilTag Continuous Detection -->
+  <!-- ============================================ -->
+  <node pkg="apriltag_ros" type="apriltag_ros_continuous_node" name="apriltag_ros" 
+        output="screen" clear_params="true">
+    <!-- Remap topics -->
+    <remap from="image_rect" to="$(arg image_topic)"/>
+    <remap from="camera_info" to="$(arg camera_info_topic)"/>
+    
+    <!-- Load tag configuration -->
+    <rosparam command="load" file="$(find ur5e_ibvs)/config/apriltag_settings.yaml"/>
+    <rosparam command="load" file="$(find ur5e_ibvs)/config/apriltag_tags.yaml"/>
+  </node>
+  
+  <!-- ============================================ -->
+  <!-- AprilTag IBVS Node -->
+  <!-- ============================================ -->
+  <node pkg="ur5e_ibvs" type="ur5e_apriltag_ibvs_node" name="ur5e_apriltag_ibvs" 
+        output="screen">
+    <!-- Topics -->
+    <param name="apriltag_topic" value="/tag_detections"/>
+    <param name="camera_info_topic" value="$(arg camera_info_topic)"/>
+    <param name="servo_topic" value="/servo_server/delta_twist_cmds"/>
+    
+    <!-- AprilTag parameters -->
+    <param name="tag_size" value="$(arg tag_size)"/>
+    <param name="target_tag_id" value="$(arg tag_id)"/>
+    
+    <!-- Control parameters -->
+    <param name="lambda" value="$(arg lambda)"/>
+    <param name="max_linear_vel" value="$(arg max_linear_vel)"/>
+    <param name="max_angular_vel" value="$(arg max_angular_vel)"/>
+    <param name="convergence_threshold" value="$(arg convergence_threshold)"/>
+    <param name="desired_depth" value="0.60"/>
+    <param name="use_camera_info" value="true"/>
+    <param name="tag_frame_y_down" value="true"/>
+    
+    <!-- Frame parameters -->
+    <param name="command_frame" value="$(arg command_frame)"/>
+  </node>
+  
+  <!-- ============================================ -->
+  <!-- Twist to Joint Trajectory (converts twist to joint commands) -->
+  <!-- ============================================ -->
+  <node pkg="twist_to_joint_trajectory"
+        type="twist_to_joint_trajectory_node"
+        name="twist_to_joint_trajectory"
+        output="screen">
+    <param name="servo_topic"            value="/servo_server/delta_twist_cmds" />
+    <param name="joint_trajectory_topic" value="/myur5e_arm_controller/command" />
+    <param name="dt"                     value="0.08" />
+    <param name="vel_scale"              value="1.5" />
+    <param name="enabled"                value="true" />
+    <param name="damping"                value="0.15" />
+    <param name="joint_limit_margin"     value="0.3" />
+    <param name="null_space_gain"        value="0.5" />
+    <param name="use_tf_to_base"         value="true" />
+    <param name="base_link"              value="base_link" />
+    <param name="tip_link"               value="$(arg command_frame)" />
+  </node>
+  
+</launch>

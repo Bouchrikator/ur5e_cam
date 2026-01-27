@@ -1,0 +1,10 @@
+<launch>
+  <node pkg="twist_to_joint_trajectory"
+        type="twist_to_joint_trajectory_node"
+        name="twist_to_joint_trajectory"
+        output="screen">
+    <!-- Optional tuning -->
+    <param name="dt"        value="0.02" />
+    <param name="vel_scale" value="0.5" />
+  </node>
+</launch>

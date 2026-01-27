@@ -1,0 +1,18 @@
+# AprilTag settings for ur5e_ibvs
+# Using tag36h11 family (most common, good balance of size and robustness)
+
+tag_family: 'tag36h11'
+tag_border: 1
+
+# Tag size in meters (adjust to match your printed/simulated tag)
+# This is the size of the black square, not including the white border
+tag_size: 0.05
+
+# Standalone tags (not part of a bundle)
+standalone_tags:
+  [
+    {id: 0, size: 0.05}
+  ]
+
+# No tag bundles for now
+tag_bundles: []

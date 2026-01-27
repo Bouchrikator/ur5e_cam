@@ -1,0 +1,16 @@
+# AprilTag definitions
+# Each tag needs an ID and size
+
+standalone_tags:
+  - id: 0
+    size: 0.05  # 5cm tag
+    name: "target_tag"
+  - id: 1
+    size: 0.05
+    name: "tag_1"
+  - id: 2
+    size: 0.05
+    name: "tag_2"
+
+# Tag bundles (groups of tags with known relative positions)
+tag_bundles: []

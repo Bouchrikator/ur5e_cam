@@ -1,0 +1,120 @@
+<launch>
+  <!-- 
+    TS-IBVS (Takagi-Sugeno Fuzzy Image-Based Visual Servoing) Demo
+    
+    Based on:
+    - Bueno-Lopez et al. (2012) "Fuzzy vs Non-fuzzy in 2D Visual Servoing"
+    - TS sector nonlinearity approach
+    
+    Key parameters:
+    - Z_min, Z_max: Premise variable bounds (depth range)
+    - lambda_1: Gain when close to camera (high gain, faster)
+    - lambda_2: Gain when far from camera (low gain, safer)
+    - membership_type: 0=Linear(sector), 1=Gaussian, 2=Triangular
+    
+    Control law: v_c = -λ_TS(Z) × L_e⁺ × e
+    Where: λ_TS(Z) = h₁(Z)×λ₁ + h₂(Z)×λ₂
+  -->
+
+  <!-- IBVS-related args -->
+  <arg name="image_topic"   default="/myur5e/wrist_camera/wrist_image_raw" />
+  <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
+  <!-- Use optical frame for ViSP velocities (Z forward toward scene) -->
+  <arg name="command_frame" default="d435_color_optical_frame" />
+
+  <!-- Bridge args -->
+  <arg name="start_twist_bridge" default="true" />
+  <arg name="bridge_dt"          default="0.05" />
+  <arg name="bridge_vel_scale"   default="1.0" />
+  <arg name="bridge_enabled"     default="true" />
+  <arg name="bridge_damping"     default="0.1" />
+  
+  <!-- Kinematic optimization params -->
+  <arg name="joint_limit_margin" default="0.25" />
+  <arg name="null_space_gain"    default="0.8" />
+
+  <!-- Twist -> JointTrajectory bridge node -->
+  <group if="$(arg start_twist_bridge)">
+    <node pkg="twist_to_joint_trajectory"
+          type="twist_to_joint_trajectory_node"
+          name="twist_to_joint_trajectory"
+          output="screen">
+      <param name="servo_topic"            value="$(arg servo_topic)" />
+      <param name="joint_trajectory_topic" value="/myur5e_arm_controller/command" />
+      <param name="dt"                     value="$(arg bridge_dt)" />
+      <param name="vel_scale"              value="$(arg bridge_vel_scale)" />
+      <param name="enabled"                value="$(arg bridge_enabled)" />
+      <param name="damping"                value="$(arg bridge_damping)" />
+      <param name="joint_limit_margin"     value="$(arg joint_limit_margin)" />
+      <param name="null_space_gain"        value="$(arg null_space_gain)" />
+      <param name="base_link"              value="base_link" />
+      <param name="tip_link"               value="wrist_3_link" />
+    </node>
+  </group>
+
+  <!-- TS-IBVS node (Takagi-Sugeno Fuzzy IBVS) -->
+  <node pkg="ur5e_ibvs"
+        type="ur5e_ts_ibvs_node"
+        name="ur5e_ts_ibvs"
+        output="screen">
+    <param name="image_topic"   value="$(arg image_topic)" />
+    <param name="servo_topic"   value="$(arg servo_topic)" />
+    <param name="command_frame" value="$(arg command_frame)" />
+
+    <!-- Camera intrinsics -->
+    <param name="cam_px" value="554.254691191187" />
+    <param name="cam_py" value="554.254691191187" />
+    <param name="cam_u0" value="320.5" />
+    <param name="cam_v0" value="240.5" />
+
+    <!-- Target parameters -->
+    <param name="cube_size" value="0.05" />        <!-- 5cm cube -->
+    <param name="desired_Z" value="0.4" />         <!-- Desired distance to target -->
+    <param name="error_threshold" value="0.001" />
+    
+    <!-- ========================================== -->
+    <!-- TS FUZZY PARAMETERS (Takagi-Sugeno Model) -->
+    <!-- ========================================== -->
+    
+    <!-- Premise variable bounds (depth Z) -->
+    <param name="Z_min" value="0.2" />             <!-- Minimum expected depth -->
+    <param name="Z_max" value="1.0" />             <!-- Maximum expected depth -->
+    
+    <!-- Local gains for each rule -->
+    <!-- Rule 1: Z ≈ Z_min (close) → use higher gain for faster convergence -->
+    <param name="lambda_1" value="0.7" />
+    <!-- Rule 2: Z ≈ Z_max (far) → use lower gain for stability -->
+    <param name="lambda_2" value="0.3" />
+    
+    <!-- Membership function type:
+         0 = Linear (sector nonlinearity) - mathematically exact
+         1 = Gaussian - smoother transition
+         2 = Triangular - piecewise linear
+    -->
+    <param name="membership_type" value="0" />
+    
+    <!-- Gaussian parameters (only used if membership_type=1) -->
+    <param name="sigma_1" value="0.15" />
+    <param name="sigma_2" value="0.15" />
+    
+    <!-- ========================================== -->
+    
+    <!-- Velocity limits -->
+    <param name="max_linear_vel" value="0.1" />
+    <param name="max_angular_vel" value="0.3" />
+
+    <!-- Target recovery parameters -->
+    <param name="max_lost_frames" value="10" />
+    <param name="edge_margin" value="50.0" />
+
+    <!-- Red detection thresholds -->
+    <param name="h_low1"  value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2"  value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min"   value="100" />
+    <param name="v_min"   value="100" />
+    <param name="min_area" value="100.0" />
+
+  </node>
+</launch>

@@ -1,0 +1,93 @@
+<launch>
+  <!-- 
+    PBVS (Position-Based Visual Servoing) Demo Launch File
+    
+    This launch file implements PBVS which works in 3D Cartesian space,
+    unlike IBVS which works in 2D image space.
+    
+    PBVS control law: v = -lambda * L^+ * (s - s*)
+    where s = (t, theta*u) is the 3D pose error
+    
+    Reference: https://visp-doc.inria.fr/doxygen/visp-3.5.0/tutorial-franka-pbvs.html
+  -->
+
+  <!-- PBVS-related args -->
+  <arg name="image_topic"   default="/myur5e/wrist_camera/wrist_image_raw" />
+  <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
+  <arg name="command_frame" default="camera_link" />
+
+  <!-- Bridge args (same as IBVS) -->
+  <arg name="start_twist_bridge" default="true" />
+  <arg name="bridge_dt"          default="0.05" />
+  <arg name="bridge_vel_scale"   default="1.0" />
+  <arg name="bridge_enabled"     default="true" />
+  <arg name="bridge_damping"     default="0.1" />
+  
+  <!-- Kinematic optimization params -->
+  <arg name="joint_limit_margin" default="0.25" />
+  <arg name="null_space_gain"    default="0.8" />
+
+  <!-- PBVS-specific parameters -->
+  <arg name="pbvs_lambda"          default="1.5" />   <!-- PBVS gain (increased) -->
+  <arg name="pbvs_max_vel"         default="0.3" />   <!-- Max linear velocity m/s (increased) -->
+  <arg name="pbvs_max_rot_vel"     default="0.5" />   <!-- Max angular velocity rad/s -->
+  <arg name="cube_size"            default="0.02" />  <!-- Cube size in meters -->
+  <arg name="desired_distance"     default="0.3" />   <!-- Desired distance to target (m) -->
+  <arg name="translation_threshold" default="0.01" /> <!-- Convergence threshold (m) -->
+
+  <!-- Twist -> JointTrajectory bridge node (with Jacobian-based Cartesian control) -->
+  <group if="$(arg start_twist_bridge)">
+    <node pkg="twist_to_joint_trajectory"
+          type="twist_to_joint_trajectory_node"
+          name="twist_to_joint_trajectory"
+          output="screen">
+      <param name="servo_topic"            value="$(arg servo_topic)" />
+      <param name="joint_trajectory_topic" value="/myur5e_arm_controller/command" />
+      <param name="dt"                     value="$(arg bridge_dt)" />
+      <param name="vel_scale"              value="$(arg bridge_vel_scale)" />
+      <param name="enabled"                value="$(arg bridge_enabled)" />
+      <param name="damping"                value="$(arg bridge_damping)" />
+      <param name="joint_limit_margin"     value="$(arg joint_limit_margin)" />
+      <param name="null_space_gain"        value="$(arg null_space_gain)" />
+      <param name="base_link"              value="base_link" />
+      <param name="tip_link"               value="wrist_3_link" />
+    </node>
+  </group>
+
+  <!-- PBVS node -->
+  <node pkg="ur5e_ibvs"
+        type="ur5e_pbvs_node"
+        name="ur5e_pbvs"
+        output="screen">
+    <param name="image_topic"   value="$(arg image_topic)" />
+    <param name="servo_topic"   value="$(arg servo_topic)" />
+    <param name="command_frame" value="$(arg command_frame)" />
+
+    <!-- Camera intrinsics (same as IBVS) -->
+    <param name="cam_px" value="600.0" />
+    <param name="cam_py" value="600.0" />
+    <param name="cam_u0" value="320.0" />
+    <param name="cam_v0" value="240.0" />
+
+    <!-- PBVS control parameters -->
+    <param name="lambda"           value="$(arg pbvs_lambda)" />
+    <param name="max_vel"          value="$(arg pbvs_max_vel)" />
+    <param name="max_rot_vel"      value="$(arg pbvs_max_rot_vel)" />
+    <param name="cube_size"        value="$(arg cube_size)" />
+    <param name="desired_distance" value="$(arg desired_distance)" />
+    <param name="translation_threshold" value="$(arg translation_threshold)" />
+
+    <!-- Target lost recovery -->
+    <param name="max_lost_frames" value="10" />
+
+    <!-- Red detection thresholds (same as IBVS) -->
+    <param name="h_low1"  value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2"  value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min"   value="100" />
+    <param name="v_min"   value="100" />
+    <param name="min_area" value="30.0" />
+
+  </node>
+</launch>

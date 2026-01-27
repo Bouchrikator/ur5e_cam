@@ -1,0 +1,71 @@
+<?xml version="1.0"?>
+<!--
+  Simple IBVS with visp_tracker
+  
+  This launch file starts:
+  1. visp_tracker - for robust 3D tracking of the cube
+  2. ur5e_ibvs_simple_node - for IBVS control using tracked pose
+-->
+
+<launch>
+  <!-- IBVS parameters -->
+  <arg name="lambda" default="0.5" />
+  <arg name="cube_size" default="0.05" />
+  <arg name="desired_distance" default="0.3" />
+  
+  <!-- Model location -->
+  <arg name="model_path" default="file://$(find ur5e_ibvs)/models" />
+  <arg name="model_name" default="red_cube" />
+  <arg name="tracker_type" default="mbt+klt" />
+  
+  <!-- ==================== visp_tracker ==================== -->
+  
+  <!-- Relay image topic -->
+  <node pkg="topic_tools" type="relay" name="image_relay"
+        args="/myur5e/wrist_camera/wrist_image_raw /myur5e/wrist_camera/image_rect" />
+  
+  <!-- Relay camera_info topic -->
+  <node pkg="topic_tools" type="relay" name="camera_info_relay"
+        args="/myur5e/wrist_camera/wrist_camera_info /myur5e/wrist_camera/camera_info" />
+  
+  <!-- Tracker node -->
+  <node pkg="visp_tracker" type="tracker" name="tracker_mbt" output="screen">
+    <param name="camera_prefix" value="/myur5e/wrist_camera" />
+    <param name="tracker_type" value="$(arg tracker_type)" />
+  </node>
+  
+  <!-- Tracker client (for initialization GUI) -->
+  <node pkg="visp_tracker" type="visp_tracker_client" name="tracker_mbt_client" output="screen">
+    <param name="model_path" value="$(arg model_path)" />
+    <param name="model_name" value="$(arg model_name)" />
+    <param name="tracker_type" value="$(arg tracker_type)" />
+    <param name="frame_size" value="0.05" />
+    <rosparam file="$(find ur5e_ibvs)/models/red_cube/tracker.yaml" />
+  </node>
+  
+  <!-- Tracker viewer -->
+  <node pkg="visp_tracker" type="visp_tracker_viewer" name="tracker_mbt_viewer" output="screen">
+    <param name="frame_size" value="0.05" />
+    <param name="tracker_name" value="tracker_mbt" />
+    <remap from="image_rect" to="/myur5e/wrist_camera/image_rect"/>
+    <remap from="camera_info" to="/myur5e/wrist_camera/camera_info"/>
+  </node>
+  
+  <!-- ==================== IBVS Node ==================== -->
+  
+  <node pkg="ur5e_ibvs" type="ur5e_ibvs_simple_node" name="ibvs_node" output="screen">
+    <param name="lambda" value="$(arg lambda)" />
+    <param name="cube_size" value="$(arg cube_size)" />
+    <param name="desired_distance" value="$(arg desired_distance)" />
+  </node>
+
+  <!-- ==================== Twist to Joint Trajectory ==================== -->
+  <!-- Converts twist commands to joint trajectory for the robot controller -->
+  
+  <node pkg="twist_to_joint_trajectory" type="twist_to_joint_trajectory_node" 
+        name="twist_to_joint_trajectory" output="screen">
+    <param name="dt" value="0.02" />
+    <param name="vel_scale" value="0.5" />
+  </node>
+
+</launch>
