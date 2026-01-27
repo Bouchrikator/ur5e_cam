@@ -14,9 +14,11 @@ This repository contains a complete setup for Image-Based Visual Servoing (IBVS)
 
 - Docker (version 20.10 or higher)
 - Docker Compose (version 1.29 or higher)
-- For GPU support: NVIDIA Docker runtime
+- For GPU support: NVIDIA Docker runtime (Linux only)
 
 ### Installing Docker
+
+#### Linux (Ubuntu)
 
 ```bash
 # Install Docker
@@ -35,6 +37,13 @@ sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
 sudo systemctl restart docker
 ```
 
+#### Windows
+
+1. **Install Docker Desktop**: Download from https://www.docker.com/products/docker-desktop
+2. **Enable WSL2 backend** (recommended): In Docker Desktop settings, enable "Use WSL 2 based engine"
+3. **Install VcXsrv** (for GUI): Download from https://sourceforge.net/projects/vcxsrv/
+   - Launch XLaunch with "Multiple windows", "Start no client", and **check "Disable access control"**
+
 ## Quick Start
 
 ### 1. Clone the Repository
@@ -51,6 +60,8 @@ docker-compose build
 ```
 
 ### 3. Run the Container
+
+#### Linux
 
 ```bash
 # Allow X server connections (required for GUI)
@@ -70,6 +81,31 @@ Or simply use the convenience script:
 ```bash
 chmod +x run_docker.sh
 ./run_docker.sh
+```
+
+#### Windows (PowerShell)
+
+1. **Start VcXsrv** (XLaunch) first with "Disable access control" checked
+2. **Get your IP address**:
+```powershell
+# In PowerShell
+ipconfig
+# Note your IPv4 Address (e.g., 192.168.1.100)
+```
+
+3. **Run the container**:
+```powershell
+# Set display variable and run container
+docker-compose up -d ur5e_ibvs_nogpu
+docker exec -it -e DISPLAY=host.docker.internal:0.0 ur5e_ibvs_container_nogpu bash
+```
+
+**Alternative using WSL2:**
+```bash
+# In WSL2 terminal
+export DISPLAY=$(cat /etc/resolv.conf | grep nameserver | awk '{print $2}'):0
+docker-compose up -d ur5e_ibvs_nogpu
+docker exec -it -e DISPLAY=$DISPLAY ur5e_ibvs_container_nogpu bash
 ```
 
 ### 4. Launch the Simulation
