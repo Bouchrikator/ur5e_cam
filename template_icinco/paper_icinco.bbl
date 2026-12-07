@@ -1,0 +1,74 @@
+\begin{thebibliography}{}
+
+\bibitem[Baranyi and Varkonyi-Koczy, 2005]{baranyi2005}
+Baranyi, P. and Varkonyi-Koczy, A.~R. (2005).
+\newblock {TP Transformation Based Dynamic System Modeling for Nonlinear
+  Control}.
+\newblock {\em IEEE Transactions on Instrumentation and Measurement},
+  54(6):2191--2203.
+
+\bibitem[Chaumette, 1998]{chaumette1998}
+Chaumette, F. (1998).
+\newblock {Potential Problems of Stability and Convergence in Image-Based and
+  Position-Based Visual Servoing}.
+\newblock In {\em The Confluence of Vision and Control}, volume 237 of {\em
+  Lecture Notes in Control and Information Sciences}, pages 66--78. Springer.
+
+\bibitem[Chaumette and Hutchinson, 2006]{chaumette2006}
+Chaumette, F. and Hutchinson, S. (2006).
+\newblock {Visual Servo Control, Part I: Basic Approaches}.
+\newblock {\em IEEE Robotics \& Automation Magazine}, 13(4):82--90.
+
+\bibitem[Chaumette and Hutchinson, 2007]{chaumette2007}
+Chaumette, F. and Hutchinson, S. (2007).
+\newblock {Visual Servo Control, Part II: Advanced Approaches}.
+\newblock {\em IEEE Robotics \& Automation Magazine}, 14(1):109--118.
+
+\bibitem[Colotti et~al., 2024]{colotti2024}
+Colotti, G., Geist, J.-A., Borges, J., Censi, A., Krichmar, K., Sundaram, S.,
+  and Frazzoli, E. (2024).
+\newblock {On the Global Behaviour of Image-Based Visual Servoing}.
+\newblock {\em IEEE Transactions on Robotics}, 40.
+\newblock To appear.
+
+\bibitem[Diamond and Boyd, 2016]{cvxpy2016}
+Diamond, S. and Boyd, S. (2016).
+\newblock {CVXPY: A Python-Embedded Modeling Language for Convex Optimization}.
+\newblock {\em Journal of Machine Learning Research}, 17(83):1--5.
+
+\bibitem[Hajiloo et~al., 2016]{hajiloo2016}
+Hajiloo, A., Keshmiri, M., Xie, W.-F., and Wang, T.-T. (2016).
+\newblock {Robust Online Model Predictive Control for a Constrained Image-Based
+  Visual Servoing}.
+\newblock {\em IEEE Transactions on Industrial Electronics}, 63(4):2242--2250.
+
+\bibitem[{MOSEK ApS}, 2024]{mosek}
+{MOSEK ApS} (2024).
+\newblock {\em {The MOSEK Optimization Toolbox, Version 10.1}}.
+\newblock Available: https://docs.mosek.com/.
+
+\bibitem[Tanaka and Wang, 2001]{tanaka2001}
+Tanaka, K. and Wang, H.~O. (2001).
+\newblock {\em {Fuzzy Control Systems Design and Analysis: A Linear Matrix
+  Inequality Approach}}.
+\newblock Wiley.
+
+\bibitem[Wang et~al., 2020]{wang2020}
+Wang, T.-T., Bi, Y.-Y., Hou, T., Liu, B., and Cui, J.-F. (2020).
+\newblock {An Efficient TP Model Transformation Algorithm for Robust Visual
+  Servoing in the Presence of Uncertain Data}.
+\newblock {\em Acta Polytechnica Hungarica}, 17(6):155--169.
+
+\bibitem[Wang et~al., 2015]{wang2014}
+Wang, T.-T., Xie, W.-F., Liu, G.-D., and Zhao, Y.-M. (2015).
+\newblock {Quasi-Min-Max Model Predictive Control for Image-Based Visual
+  Servoing with Tensor Product Model Transformation}.
+\newblock {\em Asian Journal of Control}, 17(2):402--416.
+
+\bibitem[Wang et~al., 2018]{wang2018}
+Wang, T.-T., Zhang, Y.-D., and Cui, J.-F. (2018).
+\newblock {Visual Servoing Controller Design with T-S Fuzzy Model and Parallel
+  Distributed Compensation}.
+\newblock In {\em Proceedings of IEEE CYBER}, pages 122--126.
+
+\end{thebibliography}

@@ -1,0 +1,15 @@
+# EyeInHandCalibrationSRV.srv
+
+# Request
+std_msgs/Float64MultiArray tjs  # Array of transformation quaternions
+std_msgs/Float64MultiArray tis  # Array of transformation quaternions
+std_msgs/Float64MultiArray qis  # Array of rotation quaternions
+float64[4] qx0  # Initial quaternion
+float64[3] tx0  # Initial translation
+float64[3] tb0  # Initial translation
+
+---
+# Response
+float64[4] qx  # Estimated quaternion
+float64[3] tx  # Estimated translation
+float64[3] tb  # Estimated translation

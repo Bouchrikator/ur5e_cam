@@ -1,0 +1,633 @@
+This is pdfTeX, Version 3.14159265-2.6-1.40.20 (TeX Live 2019/Debian) (preloaded format=pdflatex 2026.2.13)  28 JUL 2026 12:54
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**paper_icinco.tex
+(./paper_icinco.tex
+LaTeX2e <2020-02-02> patch level 2
+L3 programming layer <2020-02-14> (./article.cls
+Document Class: article 2000/05/19 v1.4b Standard LaTeX document class
+(/usr/share/texlive/texmf-dist/tex/latex/base/size10.clo
+File: size10.clo 2019/12/20 v1.4l Standard LaTeX file (size option)
+)
+\c@part=\count167
+\c@section=\count168
+\c@subsection=\count169
+\c@subsubsection=\count170
+\c@paragraph=\count171
+\c@subparagraph=\count172
+\c@figure=\count173
+\c@table=\count174
+\abovecaptionskip=\skip47
+\belowcaptionskip=\skip48
+\bibindent=\dimen134
+)
+(/usr/share/texlive/texmf-dist/tex/latex/graphics/epsfig.sty
+Package: epsfig 2017/06/25 v1.7b (e)psfig emulation (SPQR)
+
+(/usr/share/texlive/texmf-dist/tex/latex/graphics/graphicx.sty
+Package: graphicx 2019/11/30 v1.2a Enhanced LaTeX Graphics (DPC,SPQR)
+
+(/usr/share/texlive/texmf-dist/tex/latex/graphics/keyval.sty
+Package: keyval 2014/10/28 v1.15 key=value parser (DPC)
+\KV@toks@=\toks14
+)
+(/usr/share/texlive/texmf-dist/tex/latex/graphics/graphics.sty
+Package: graphics 2019/11/30 v1.4a Standard LaTeX Graphics (DPC,SPQR)
+
+(/usr/share/texlive/texmf-dist/tex/latex/graphics/trig.sty
+Package: trig 2016/01/03 v1.10 sin cos tan (DPC)
+)
+(/usr/share/texlive/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+File: graphics.cfg 2016/06/04 v1.11 sample graphics configuration
+)
+Package graphics Info: Driver file: pdftex.def on input line 105.
+
+(/usr/share/texlive/texmf-dist/tex/latex/graphics-def/pdftex.def
+File: pdftex.def 2018/01/08 v1.0l Graphics/color driver for pdftex
+))
+\Gin@req@height=\dimen135
+\Gin@req@width=\dimen136
+)
+\epsfxsize=\dimen137
+\epsfysize=\dimen138
+)
+(/usr/share/texlive/texmf-dist/tex/latex/tools/calc.sty
+Package: calc 2017/05/25 v4.3 Infix arithmetic (KKT,FJ)
+\calc@Acount=\count175
+\calc@Bcount=\count176
+\calc@Adimen=\dimen139
+\calc@Bdimen=\dimen140
+\calc@Askip=\skip49
+\calc@Bskip=\skip50
+LaTeX Info: Redefining \setlength on input line 80.
+LaTeX Info: Redefining \addtolength on input line 81.
+\calc@Ccount=\count177
+\calc@Cskip=\skip51
+)
+(/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amssymb.sty
+Package: amssymb 2013/01/14 v3.01 AMS font symbols
+
+(/usr/share/texlive/texmf-dist/tex/latex/amsfonts/amsfonts.sty
+Package: amsfonts 2013/01/14 v3.01 Basic AMSFonts support
+\@emptytoks=\toks15
+\symAMSa=\mathgroup4
+\symAMSb=\mathgroup5
+LaTeX Font Info:    Redeclaring math symbol \hbar on input line 98.
+LaTeX Font Info:    Overwriting math alphabet `\mathfrak' in version `bold'
+(Font)                  U/euf/m/n --> U/euf/b/n on input line 106.
+))
+(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsmath.sty
+Package: amsmath 2020/01/20 v2.17e AMS math features
+\@mathmargin=\skip52
+
+For additional information on amsmath, use the `?' option.
+(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amstext.sty
+Package: amstext 2000/06/29 v2.01 AMS text
+
+(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsgen.sty
+File: amsgen.sty 1999/11/30 v2.0 generic functions
+\@emptytoks=\toks16
+\ex@=\dimen141
+))
+(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsbsy.sty
+Package: amsbsy 1999/11/29 v1.2d Bold Symbols
+\pmbraise@=\dimen142
+)
+(/usr/share/texlive/texmf-dist/tex/latex/amsmath/amsopn.sty
+Package: amsopn 2016/03/08 v2.02 operator names
+)
+\inf@bad=\count178
+LaTeX Info: Redefining \frac on input line 227.
+\uproot@=\count179
+\leftroot@=\count180
+LaTeX Info: Redefining \overline on input line 389.
+\classnum@=\count181
+\DOTSCASE@=\count182
+LaTeX Info: Redefining \ldots on input line 486.
+LaTeX Info: Redefining \dots on input line 489.
+LaTeX Info: Redefining \cdots on input line 610.
+\Mathstrutbox@=\box45
+\strutbox@=\box46
+\big@size=\dimen143
+LaTeX Font Info:    Redeclaring font encoding OML on input line 733.
+LaTeX Font Info:    Redeclaring font encoding OMS on input line 734.
+\macc@depth=\count183
+\c@MaxMatrixCols=\count184
+\dotsspace@=\muskip16
+\c@parentequation=\count185
+\dspbrk@lvl=\count186
+\tag@help=\toks17
+\row@=\count187
+\column@=\count188
+\maxfields@=\count189
+\andhelp@=\toks18
+\eqnshift@=\dimen144
+\alignsep@=\dimen145
+\tagshift@=\dimen146
+\tagwidth@=\dimen147
+\totwidth@=\dimen148
+\lineht@=\dimen149
+\@envbody=\toks19
+\multlinegap=\skip53
+\multlinetaggap=\skip54
+\mathdisplay@stack=\toks20
+LaTeX Info: Redefining \[ on input line 2859.
+LaTeX Info: Redefining \] on input line 2860.
+)
+(/usr/share/texlive/texmf-dist/tex/latex/amscls/amsthm.sty
+Package: amsthm 2017/10/31 v2.20.4
+\thm@style=\toks21
+\thm@bodyfont=\toks22
+\thm@headfont=\toks23
+\thm@notefont=\toks24
+\thm@headpunct=\toks25
+\thm@preskip=\skip55
+\thm@postskip=\skip56
+\thm@headsep=\skip57
+\dth@everypar=\toks26
+)
+(/usr/share/texlive/texmf-dist/tex/latex/tools/multicol.sty
+Package: multicol 2019/12/09 v1.8y multicolumn formatting (FMi)
+\c@tracingmulticols=\count190
+\mult@box=\box47
+\multicol@leftmargin=\dimen150
+\c@unbalance=\count191
+\c@collectmore=\count192
+\doublecol@number=\count193
+\multicoltolerance=\count194
+\multicolpretolerance=\count195
+\full@width=\dimen151
+\page@free=\dimen152
+\premulticols=\dimen153
+\postmulticols=\dimen154
+\multicolsep=\skip58
+\multicolbaselineskip=\skip59
+\partial@page=\box48
+\last@line=\box49
+\maxbalancingoverflow=\dimen155
+\mult@rightbox=\box50
+\mult@grightbox=\box51
+\mult@gfirstbox=\box52
+\mult@firstbox=\box53
+\@tempa=\box54
+\@tempa=\box55
+\@tempa=\box56
+\@tempa=\box57
+\@tempa=\box58
+\@tempa=\box59
+\@tempa=\box60
+\@tempa=\box61
+\@tempa=\box62
+\@tempa=\box63
+\@tempa=\box64
+\@tempa=\box65
+\@tempa=\box66
+\@tempa=\box67
+\@tempa=\box68
+\@tempa=\box69
+\@tempa=\box70
+\@tempa=\box71
+\@tempa=\box72
+\@tempa=\box73
+\@tempa=\box74
+\@tempa=\box75
+\@tempa=\box76
+\@tempa=\box77
+\@tempa=\box78
+\@tempa=\box79
+\@tempa=\box80
+\@tempa=\box81
+\@tempa=\box82
+\@tempa=\box83
+\@tempa=\box84
+\@tempa=\box85
+\@tempa=\box86
+\@tempa=\box87
+\@tempa=\box88
+\@tempa=\box89
+\@tempa=\box90
+\c@minrows=\count196
+\c@columnbadness=\count197
+\c@finalcolumnbadness=\count198
+\last@try=\dimen156
+\multicolovershoot=\dimen157
+\multicolundershoot=\dimen158
+\mult@nat@firstbox=\box91
+\colbreak@box=\box92
+\mc@col@check@num=\count199
+)
+(/usr/share/texlive/texmf-dist/tex/latex/pslatex/pslatex.sty
+Package: pslatex 1996/07/24 v1.2 pslatex emulation (DPC)
+LaTeX Font Info:    Redeclaring symbol font `operators' on input line 65.
+LaTeX Font Info:    Overwriting symbol font `operators' in version `normal'
+(Font)                  OT1/cmr/m/n --> OT1/ptmcm/m/n on input line 65.
+LaTeX Font Info:    Overwriting symbol font `operators' in version `bold'
+(Font)                  OT1/cmr/bx/n --> OT1/ptmcm/m/n on input line 65.
+LaTeX Font Info:    Redeclaring symbol font `letters' on input line 66.
+LaTeX Font Info:    Overwriting symbol font `letters' in version `normal'
+(Font)                  OML/cmm/m/it --> OML/ptmcm/m/it on input line 66.
+LaTeX Font Info:    Overwriting symbol font `letters' in version `bold'
+(Font)                  OML/cmm/b/it --> OML/ptmcm/m/it on input line 66.
+LaTeX Font Info:    Redeclaring symbol font `symbols' on input line 67.
+LaTeX Font Info:    Overwriting symbol font `symbols' in version `normal'
+(Font)                  OMS/cmsy/m/n --> OMS/pzccm/m/n on input line 67.
+LaTeX Font Info:    Overwriting symbol font `symbols' in version `bold'
+(Font)                  OMS/cmsy/b/n --> OMS/pzccm/m/n on input line 67.
+LaTeX Font Info:    Redeclaring symbol font `largesymbols' on input line 68.
+LaTeX Font Info:    Overwriting symbol font `largesymbols' in version `normal'
+(Font)                  OMX/cmex/m/n --> OMX/psycm/m/n on input line 68.
+LaTeX Font Info:    Overwriting symbol font `largesymbols' in version `bold'
+(Font)                  OMX/cmex/m/n --> OMX/psycm/m/n on input line 68.
+\symbold=\mathgroup6
+\symitalic=\mathgroup7
+LaTeX Font Info:    Redeclaring math alphabet \mathbf on input line 74.
+LaTeX Font Info:    Overwriting math alphabet `\mathbf' in version `normal'
+(Font)                  OT1/cmr/bx/n --> OT1/ptm/bx/n on input line 74.
+LaTeX Font Info:    Overwriting math alphabet `\mathbf' in version `bold'
+(Font)                  OT1/cmr/bx/n --> OT1/ptm/bx/n on input line 74.
+LaTeX Font Info:    Redeclaring math alphabet \mathit on input line 75.
+LaTeX Font Info:    Overwriting math alphabet `\mathit' in version `normal'
+(Font)                  OT1/cmr/m/it --> OT1/ptm/m/it on input line 75.
+LaTeX Font Info:    Overwriting math alphabet `\mathit' in version `bold'
+(Font)                  OT1/cmr/bx/it --> OT1/ptm/m/it on input line 75.
+) (./apalike.sty
+\bibhang=\skip60
+)
+(/usr/share/texlive/texmf-dist/tex/latex/booktabs/booktabs.sty
+Package: booktabs 2020/01/12 v1.61803398 Publication quality tables
+\heavyrulewidth=\dimen159
+\lightrulewidth=\dimen160
+\cmidrulewidth=\dimen161
+\belowrulesep=\dimen162
+\belowbottomsep=\dimen163
+\aboverulesep=\dimen164
+\abovetopsep=\dimen165
+\cmidrulesep=\dimen166
+\cmidrulekern=\dimen167
+\defaultaddspace=\dimen168
+\@cmidla=\count266
+\@cmidlb=\count267
+\@aboverulesep=\dimen169
+\@belowrulesep=\dimen170
+\@thisruleclass=\count268
+\@lastruleclass=\count269
+\@thisrulewidth=\dimen171
+)
+(/usr/share/texlive/texmf-dist/tex/latex/tools/array.sty
+Package: array 2019/08/31 v2.4l Tabular extension package (FMi)
+\col@sep=\dimen172
+\ar@mcellbox=\box93
+\extrarowheight=\dimen173
+\NC@list=\toks27
+\extratabsurround=\skip61
+\backup@length=\skip62
+\ar@cellbox=\box94
+)
+(/usr/share/texlive/texmf-dist/tex/latex/float/float.sty
+Package: float 2001/11/08 v1.3d Float enhancements (AL)
+\c@float@type=\count270
+\float@exts=\toks28
+\float@box=\box95
+\@float@everytoks=\toks29
+\@floatcapt=\box96
+)
+(/usr/share/texlive/texmf-dist/tex/latex/placeins/placeins.sty
+Package: placeins 2005/04/18  v 2.2
+)
+(/usr/share/texlive/texmf-dist/tex/latex/preprint/balance.sty
+Package: balance 1999/02/23 4.3 (PWD)
+\oldvsize=\dimen174
+)
+(/usr/share/texlive/texmf-dist/tex/latex/footmisc/footmisc.sty
+Package: footmisc 2011/06/06 v5.5b a miscellany of footnote facilities
+\FN@temptoken=\toks30
+\footnotemargin=\dimen175
+\c@pp@next@reset=\count271
+Package footmisc Info: Declaring symbol style bringhurst on input line 855.
+Package footmisc Info: Declaring symbol style chicago on input line 863.
+Package footmisc Info: Declaring symbol style wiley on input line 872.
+Package footmisc Info: Declaring symbol style lamport-robust on input line 883.
+
+Package footmisc Info: Declaring symbol style lamport* on input line 903.
+Package footmisc Info: Declaring symbol style lamport*-robust on input line 924
+.
+)
+(./SCITEPRESS.sty
+Conference Style for SCITEPRESS for LaTeX 2e -- version of May 2023
+\titlebox=\skip63
+(/usr/share/texlive/texmf-dist/tex/latex/caption/caption.sty
+Package: caption 2020/01/03 v3.4h Customizing captions (AR)
+
+(/usr/share/texlive/texmf-dist/tex/latex/caption/caption3.sty
+Package: caption3 2020/01/03 v1.8h caption3 kernel (AR)
+Package caption3 Info: TeX engine: e-TeX on input line 61.
+\captionmargin=\dimen176
+\captionmargin@=\dimen177
+\captionwidth=\dimen178
+\caption@tempdima=\dimen179
+\caption@indent=\dimen180
+\caption@parindent=\dimen181
+\caption@hangindent=\dimen182
+Package caption Info: Standard document class detected.
+)
+\c@caption@flags=\count272
+\c@continuedfloat=\count273
+Package caption Info: float package is loaded.
+))
+(/usr/share/texlive/texmf-dist/tex/latex/l3backend/l3backend-pdfmode.def
+File: l3backend-pdfmode.def 2020-02-03 L3 backend support: PDF mode
+\l__kernel_color_stack_int=\count274
+\l__pdf_internal_box=\box97
+)
+(./paper_icinco.aux)
+\openout1 = `paper_icinco.aux'.
+
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 49.
+LaTeX Font Info:    ... okay on input line 49.
+LaTeX Font Info:    Checking defaults for OMS/pzccm/m/n on input line 49.
+LaTeX Font Info:    Trying to load font information for OMS+pzccm on input line
+ 49.
+
+(/usr/share/texlive/texmf-dist/tex/latex/psnfss/omspzccm.fd
+File: omspzccm.fd 2000/01/03 Fontinst v1.801 font definitions for OMS/pzccm.
+)
+LaTeX Font Info:    ... okay on input line 49.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 49.
+LaTeX Font Info:    ... okay on input line 49.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 49.
+LaTeX Font Info:    ... okay on input line 49.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 49.
+LaTeX Font Info:    ... okay on input line 49.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 49.
+LaTeX Font Info:    ... okay on input line 49.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 49.
+LaTeX Font Info:    ... okay on input line 49.
+
+(/usr/share/texlive/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+[Loading MPS to PDF converter (version 2006.09.02).]
+\scratchcounter=\count275
+\scratchdimen=\dimen183
+\scratchbox=\box98
+\nofMPsegments=\count276
+\nofMParguments=\count277
+\everyMPshowfont=\toks31
+\MPscratchCnt=\count278
+\MPscratchDim=\dimen184
+\MPnumerator=\count279
+\makeMPintoPDFobject=\count280
+\everyMPtoPDFconversion=\toks32
+) (/usr/share/texlive/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+Package: epstopdf-base 2020-01-24 v2.11 Base part for package epstopdf
+Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
+85.
+
+(/usr/share/texlive/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+File: epstopdf-sys.cfg 2010/07/13 v1.3 Configuration of (r)epstopdf for TeX Liv
+e
+))
+Package caption Info: Begin \AtBeginDocument code.
+Package caption Info: End \AtBeginDocument code.
+LaTeX Font Info:    Calculating math sizes for size <11> on input line 64.
+LaTeX Font Info:    Trying to load font information for OT1+ptmcm on input line
+ 64.
+
+(/usr/share/texlive/texmf-dist/tex/latex/psnfss/ot1ptmcm.fd
+File: ot1ptmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OT1/ptmcm.
+)
+LaTeX Font Info:    Trying to load font information for OML+ptmcm on input line
+ 64.
+
+(/usr/share/texlive/texmf-dist/tex/latex/psnfss/omlptmcm.fd
+File: omlptmcm.fd 2000/01/03 Fontinst v1.801 font definitions for OML/ptmcm.
+)
+LaTeX Font Info:    Trying to load font information for OMX+psycm on input line
+ 64.
+
+(/usr/share/texlive/texmf-dist/tex/latex/psnfss/omxpsycm.fd
+File: omxpsycm.fd 2000/01/03 Fontinst v1.801 font definitions for OMX/psycm.
+)
+LaTeX Font Info:    Trying to load font information for U+msa on input line 64.
+
+
+(/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsa.fd
+File: umsa.fd 2013/01/14 v3.01 AMS symbols A
+)
+LaTeX Font Info:    Trying to load font information for U+msb on input line 64.
+
+
+(/usr/share/texlive/texmf-dist/tex/latex/amsfonts/umsb.fd
+File: umsb.fd 2013/01/14 v3.01 AMS symbols B
+)
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <11> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 64.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7.69997> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 64.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5.5> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 64.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <9> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 64.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 64.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 64.
+
+Underfull \hbox (badness 10000) in paragraph at lines 64--64
+
+ []
+
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <10> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 69.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7.4> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 69.
+LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <6> not available
+(Font)              Font shape `OT1/ptm/b/n' tried instead on input line 69.
+
+Underfull \hbox (badness 4205) in paragraph at lines 72--74
+\OT1/ptm/m/n/10 collecting the three lin-ear ve-loc-ity com-po-nents
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 85--86
+[]\OT1/ptm/m/n/10 In ad-di-tion to un-cer-tainty in the depth
+ []
+
+
+Underfull \hbox (badness 3088) in paragraph at lines 85--86
+\OT1/ptm/m/n/10 premise $\OT1/ptmcm/m/n/10 1\OML/ptmcm/m/it/10 =Z$\OT1/ptm/m/n/
+10 , two other sources of un-cer-tainty
+ []
+
+
+Underfull \hbox (badness 1107) in paragraph at lines 85--86
+\OT1/ptm/m/n/10 ap-pear in the IBVS loop through the im-age Ja-
+ []
+
+
+Underfull \hbox (badness 1122) in paragraph at lines 85--86
+\OT1/ptm/m/n/10 co-bian $\OT1/ptm/b/n/10 L[]$\OT1/ptm/m/n/10 : the im-age mea-s
+ure-ments them-selves,
+ []
+
+
+Underfull \hbox (badness 1975) in paragraph at lines 85--86
+\OT1/ptm/m/n/10 in-trin-sic cam-era pa-ram-e-ters $\OT1/ptmcm/m/n/10 (\OML/ptmc
+m/m/it/10 k[]; k[]; u[]; v[]\OT1/ptmcm/m/n/10 )$\OT1/ptm/m/n/10 , which
+ []
+
+
+Underfull \hbox (badness 1275) in paragraph at lines 85--86
+\OT1/ptm/m/n/10 pa-ram-e-ters $\OT1/ptmcm/m/n/10 (\OML/ptmcm/m/it/10 k[]; k[]; 
+u[]; v[]\OT1/ptmcm/m/n/10 )$ \OT1/ptm/m/n/10 are un-cer-tain but lie in
+ []
+
+[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}
+
+
+
+
+]
+Underfull \hbox (badness 4886) in paragraph at lines 93--94
+\OT1/ptm/m/n/10 gains are pre-com-puted \OT1/ptm/m/it/10 off-line \OT1/ptm/m/n/
+10 from a set of
+ []
+
+[2] [3]
+Underfull \hbox (badness 10000) in paragraph at lines 189--190
+\OT1/ptm/m/n/10 Following the reduced-error for-mu-la-tion
+ []
+
+
+Underfull \hbox (badness 3240) in paragraph at lines 193--195
+\OT1/ptm/m/n/10 de-sired fea-tures $\OT1/ptm/b/n/10 s[]$ \OT1/ptm/m/n/10 and a 
+nom-i-nal lin-eari-sa-tion
+ []
+
+
+Underfull \hbox (badness 1742) in paragraph at lines 207--208
+\OT1/ptm/m/n/10 The \OT1/ptm/m/it/10 sector-nonlinearity \OT1/ptm/m/n/10 con-st
+ruc-tion (Tanaka and
+ []
+
+[4]
+Underfull \hbox (badness 2334) in paragraph at lines 257--260
+\OT1/ptm/m/n/10 jec-tory of [] and for any ad-mis-si-ble $\OML/ptmcm/m/it/10 \
+OT1/ptmcm/m/n/10 (\OML/ptmcm/m/it/10 k\OT1/ptmcm/m/n/10 ) \OMS/pzccm/m/n/10 2
+ []
+
+[5]
+<figs/hardware_setup.jpg, id=28, 841.1425pt x 1027.84pt>
+File: figs/hardware_setup.jpg Graphic file (type jpg)
+<use figs/hardware_setup.jpg>
+Package pdftex.def Info: figs/hardware_setup.jpg  used on input line 318.
+(pdftex.def)             Requested size: 166.46298pt x 203.40002pt.
+
+Underfull \hbox (badness 4846) in paragraph at lines 326--327
+\OT1/ptmcm/m/n/10 (0\OML/ptmcm/m/it/10 :\OT1/ptmcm/m/n/10 1328\OML/ptmcm/m/it/1
+0 ; \OT1/ptmcm/m/n/10 0\OML/ptmcm/m/it/10 :\OT1/ptmcm/m/n/10 1328\OML/ptmcm/m/i
+t/10 ; \OT1/ptmcm/m/n/10 0\OML/ptmcm/m/it/10 :\OT1/ptmcm/m/n/10 1328\OML/ptmcm/
+m/it/10 ; \OT1/ptmcm/m/n/10 0\OML/ptmcm/m/it/10 :\OT1/ptmcm/m/n/10 0731\OML/ptm
+cm/m/it/10 ; \OT1/ptmcm/m/n/10 0\OML/ptmcm/m/it/10 :\OT1/ptmcm/m/n/10 0731\OML/
+ptmcm/m/it/10 ; \OT1/ptmcm/m/n/10 0\OML/ptmcm/m/it/10 :\OT1/ptmcm/m/n/10 0731)$
+ \OT1/ptm/m/n/10 for
+ []
+
+[6 <./figs/hardware_setup.jpg>]
+<figs/attached_trajectory_ibvs_classic.pdf, id=32, 332.44202pt x 260.17201pt>
+File: figs/attached_trajectory_ibvs_classic.pdf Graphic file (type pdf)
+<use figs/attached_trajectory_ibvs_classic.pdf>
+Package pdftex.def Info: figs/attached_trajectory_ibvs_classic.pdf  used on inp
+ut line 346.
+(pdftex.def)             Requested size: 139.37105pt x 109.073pt.
+<figs/attached_trajectory_qmm_mpc.pdf, id=33, 332.44202pt x 260.17201pt>
+File: figs/attached_trajectory_qmm_mpc.pdf Graphic file (type pdf)
+<use figs/attached_trajectory_qmm_mpc.pdf>
+Package pdftex.def Info: figs/attached_trajectory_qmm_mpc.pdf  used on input li
+ne 347.
+(pdftex.def)             Requested size: 139.37105pt x 109.073pt.
+<figs/attached_trajectory_ts_lmi_d.pdf, id=34, 332.44202pt x 260.17201pt>
+File: figs/attached_trajectory_ts_lmi_d.pdf Graphic file (type pdf)
+<use figs/attached_trajectory_ts_lmi_d.pdf>
+Package pdftex.def Info: figs/attached_trajectory_ts_lmi_d.pdf  used on input l
+ine 348.
+(pdftex.def)             Requested size: 139.37105pt x 109.073pt.
+<figs/attached_velocity_ibvs_classic.pdf, id=35, 146.11713pt x 145.9854pt>
+File: figs/attached_velocity_ibvs_classic.pdf Graphic file (type pdf)
+<use figs/attached_velocity_ibvs_classic.pdf>
+Package pdftex.def Info: figs/attached_velocity_ibvs_classic.pdf  used on input
+ line 355.
+(pdftex.def)             Requested size: 146.11575pt x 145.98947pt.
+<figs/attached_velocity_qmm_mpc.pdf, id=36, 146.11713pt x 145.9854pt>
+File: figs/attached_velocity_qmm_mpc.pdf Graphic file (type pdf)
+<use figs/attached_velocity_qmm_mpc.pdf>
+Package pdftex.def Info: figs/attached_velocity_qmm_mpc.pdf  used on input line
+ 356.
+(pdftex.def)             Requested size: 146.11575pt x 145.98947pt.
+<figs/attached_velocity_ts_lmi_d.pdf, id=37, 146.11713pt x 145.9854pt>
+File: figs/attached_velocity_ts_lmi_d.pdf Graphic file (type pdf)
+<use figs/attached_velocity_ts_lmi_d.pdf>
+Package pdftex.def Info: figs/attached_velocity_ts_lmi_d.pdf  used on input lin
+e 357.
+(pdftex.def)             Requested size: 146.11575pt x 145.98947pt.
+ [7]
+Underfull \hbox (badness 1231) in paragraph at lines 433--434
+\OT1/ptm/m/n/10 First, the LMI cer-tifi-cate ap-plies to the re-duced
+ []
+
+<figs/stress_classic_ts.pdf, id=43, 449.59117pt x 155.38051pt>
+File: figs/stress_classic_ts.pdf Graphic file (type pdf)
+<use figs/stress_classic_ts.pdf>
+Package pdftex.def Info: figs/stress_classic_ts.pdf  used on input line 443.
+(pdftex.def)             Requested size: 449.59116pt x 155.38959pt.
+<figs/stress_qmm_ts.pdf, id=44, 449.59117pt x 155.38051pt>
+File: figs/stress_qmm_ts.pdf Graphic file (type pdf)
+<use figs/stress_qmm_ts.pdf>
+Package pdftex.def Info: figs/stress_qmm_ts.pdf  used on input line 450.
+(pdftex.def)             Requested size: 449.59116pt x 155.38959pt.
+[8 <./figs/attached_trajectory_ibvs_classic.pdf> <./figs/attached_trajectory_qm
+m_mpc.pdf> <./figs/attached_trajectory_ts_lmi_d.pdf> <./figs/attached_velocity_
+ibvs_classic.pdf> <./figs/attached_velocity_qmm_mpc.pdf> <./figs/attached_veloc
+ity_ts_lmi_d.pdf>] [9 <./figs/stress_classic_ts.pdf> <./figs/stress_qmm_ts.pdf>
+] (./paper_icinco.bbl
+Underfull \hbox (badness 2057) in paragraph at lines 23--26
+\OT1/ptm/m/n/9 Con-trol, Part II: Ad-vanced Ap-proaches.  \OT1/ptm/m/it/9 IEEE
+ []
+
+
+Underfull \hbox (badness 1412) in paragraph at lines 35--38
+\OT1/ptm/m/n/9 Embedded Mod-el-ing Lan-guage for Con-vex Op-ti-
+ []
+
+)
+Overfull \vbox (1.34741pt too high) has occurred while \output is active []
+
+
+[10
+
+] (./paper_icinco.aux) ) 
+Here is how much of TeX's memory you used:
+ 4469 strings out of 483154
+ 65579 string characters out of 5965023
+ 305871 words of memory out of 5000000
+ 19370 multiletter control sequences out of 15000+600000
+ 601617 words of font info for 160 fonts, out of 8000000 for 9000
+ 14 hyphenation exceptions out of 8191
+ 49i,14n,46p,1441b,325s stack positions out of 5000i,500n,10000p,200000b,80000s
+{/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.
+enc}</usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></
+usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cmextra/cmex9.pfb></us
+r/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/shar
+e/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texli
+ve/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texlive/tex
+mf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb></usr/share/texlive/texm
+f-dist/fonts/type1/urw/symbol/usyr.pfb></usr/share/texlive/texmf-dist/fonts/typ
+e1/urw/times/utmb8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/ut
+mr8a.pfb></usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb></usr
+/share/texlive/texmf-dist/fonts/type1/urw/zapfchan/uzcmi8a.pfb>
+Output written on paper_icinco.pdf (10 pages, 423811 bytes).
+PDF statistics:
+ 250 PDF objects out of 1000 (max. 8388607)
+ 118 compressed objects within 2 object streams
+ 0 named destinations out of 1000 (max. 500000)
+ 46 words of extra memory for PDF output out of 10000 (max. 10000000)
+

@@ -27,6 +27,7 @@ public:
     nh.param<double>("min_vel_threshold", min_vel_threshold_, 1e-5);
     nh.param<double>("damping", damping_, 0.05);  // Damping for pseudo-inverse
     nh.param<bool>("use_tf_to_base", use_tf_to_base_, true);
+    nh.param<bool>("compensate_reference_point", compensate_reference_point_, true);
     
     // Joint limit avoidance parameters
     nh.param<double>("joint_limit_margin", joint_limit_margin_, 0.15);  // rad from limit to start avoiding
@@ -71,6 +72,8 @@ public:
 
     ROS_INFO_STREAM("TwistToJointTrajectory: Cartesian control " << (use_jacobian_ ? "ENABLED" : "DISABLED"));
     ROS_INFO_STREAM("TwistToJointTrajectory: TF transform to base " << (use_tf_to_base_ ? "ENABLED" : "DISABLED"));
+    ROS_INFO_STREAM("TwistToJointTrajectory: reference-point compensation "
+                    << (compensate_reference_point_ ? "ENABLED" : "DISABLED"));
     ROS_INFO_STREAM("Listening on: " << servo_topic_ << ", commanding: " << joint_traj_topic_);
   }
 
@@ -314,11 +317,15 @@ private:
     double wy = msg->twist.angular.y * vel_scale_;
     double wz = msg->twist.angular.z * vel_scale_;
 
-    // Transform twist from its frame into base_link_ if requested
-    // Note: We only need to rotate the velocity vectors to express them in base frame.
-    // The Jacobian relates joint velocities to end-effector velocity at the tip frame origin,
-    // expressed in base frame. The twist command is the desired camera velocity at camera origin.
-    // Since the Jacobian is computed for the camera frame, we just need to rotate the command.
+    // Transform twist from its frame into base_link_ if requested.
+    // The KDL Jacobian maps joint velocities to the velocity of tip_link_'s
+    // origin. The IBVS controller may publish a twist at a camera optical
+    // origin. If the command frame and tip_link_ origins differ, convert the
+    // linear velocity to the tip origin:
+    //   v_cmd = v_tip + omega x (p_cmd - p_tip)
+    //   v_tip = v_cmd - omega x (p_cmd - p_tip)
+    // Without this correction, angular commands around the wrist make the
+    // camera orbit the target, which appears as circular image motion.
     bool tf_ok = false;
     if (use_tf_to_base_ && !msg->header.frame_id.empty() && msg->header.frame_id != base_link_)
     {
@@ -339,6 +346,30 @@ private:
         // not changing reference point
         tf2::Vector3 ang_b = R * ang;
         tf2::Vector3 lin_b = R * lin;
+
+        if (compensate_reference_point_ && use_jacobian_ && !tip_link_.empty())
+        {
+          try
+          {
+            geometry_msgs::TransformStamped tf_tip = tf_buffer_.lookupTransform(
+                base_link_, tip_link_, ros::Time(0), ros::Duration(0.05));
+
+            tf2::Vector3 p_cmd(tf.transform.translation.x,
+                                tf.transform.translation.y,
+                                tf.transform.translation.z);
+            tf2::Vector3 p_tip(tf_tip.transform.translation.x,
+                                tf_tip.transform.translation.y,
+                                tf_tip.transform.translation.z);
+            tf2::Vector3 r_tip_to_cmd = p_cmd - p_tip;
+            lin_b = lin_b - ang_b.cross(r_tip_to_cmd);
+          }
+          catch (const tf2::TransformException& ex)
+          {
+            ROS_WARN_THROTTLE(1.0,
+                              "Reference-point compensation failed (%s -> %s): %s. Using rotation-only twist.",
+                              tip_link_.c_str(), base_link_.c_str(), ex.what());
+          }
+        }
 
         vx = lin_b.x();
         vy = lin_b.y();
@@ -466,6 +497,7 @@ private:
   double null_space_gain_;
   bool use_jacobian_;
   bool use_tf_to_base_;
+  bool compensate_reference_point_;
 
   std::vector<std::string> joint_names_;
   std::vector<double> joint_lower_limits_;

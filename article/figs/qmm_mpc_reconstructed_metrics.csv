@@ -1,0 +1,2 @@
+source,duration_s,initial_error_norm_px,final_error_norm_px,initial_max_point_error_px,final_max_point_error_px,time_to_5px_s,error_auc_px_s
+qmm_mpc_run,15.072050999999998,231.66439610501854,18.732058082335744,137.4866639009994,10.435037134576946,,1898.7634919507182

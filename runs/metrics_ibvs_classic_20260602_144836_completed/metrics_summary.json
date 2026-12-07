@@ -1,0 +1,24 @@
+[
+  {
+    "csv": "/home/boucherikator/ur5e_cam/runs/recorder_ibvs_classic_20260602_144836_completed.csv",
+    "method": "ibvs_classic",
+    "samples": 1032,
+    "duration_s": 34.248827999999996,
+    "success": 1,
+    "final_max_point_error_px": 3.0771200768335527,
+    "final_error_norm_px": 5.445759658267418,
+    "time_to_convergence_s": 27.087828000000002,
+    "error_auc_px_s": 1807.0911822326352,
+    "control_effort": 0.46875589536899687,
+    "linear_effort": 0.1135030751257713,
+    "angular_effort": 0.3552528202432258,
+    "peak_linear_velocity": 0.08563477833800938,
+    "peak_angular_velocity": 0.17098156357338645,
+    "saturation_percent": 65.60077519379846,
+    "min_visibility_margin_px": 153.764862,
+    "mean_solve_time_ms": 0.0,
+    "max_solve_time_ms": 0.0,
+    "solver_failure_count": 0,
+    "lyapunov_decrease_percent": 57.6530612244898
+  }
+]

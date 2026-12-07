@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""
+tp_model_build.py — Offline TP Model Transformation for IBVS Jacobian
+
+Paper-faithful implementation following:
+  Wang et al. (2014) "Quasi-Min-Max MPC for IBVS with TP Model Transformation"
+  Asian Journal of Control, Vol.17, No.2, pp.402-416
+  Section IV: "TP Model of IBVS"
+
+  Baranyi (2004) "TP model transformation as a way to LMI-based controller
+  design" IEEE Trans. Instrumentation and Measurement.
+
+Key insight: The pixel-coordinate image Jacobian J_m(uc, vc, 1/z) is a
+POLYNOMIAL of degree (2, 2, 1) in its scheduling variables:
+  - uc = u - u0:  up to degree 2  (from J[0,4] = -(kx + uc^2/kx))
+  - vc = v - v0:  up to degree 2  (from J[1,3] =  ky + vc^2/ky)
+  - 1/z:          up to degree 1  (from J[0,0] = -kx/z)
+
+This means the Jacobian lives EXACTLY in a tensor-product polynomial space
+of dimension 3 x 3 x 2 = 18.
+
+Using BERNSTEIN POLYNOMIALS as the basis for each mode gives:
+  - Exact reconstruction (zero error)
+  - Weights are non-negative by construction  (B_i^d(t) >= 0)
+  - Weights sum to 1 by construction          (sum B_i^d = 1)
+  => CNO type automatically, no augmentation needed
+  => Exactly R = 3 x 3 x 2 = 18 vertices, matching Wang 2014
+
+The vertex matrices are the Bernstein control points (Bezier coefficients),
+which bound the Jacobian via the convex hull property:
+  J(p) = sum_r h_r(p) J^(r),  h_r >= 0, sum h_r = 1
+
+An optional HOSVD verification step confirms the rank structure (3,3,2).
+
+Usage:
+  python3 tp_model_build.py [--output config/tp_vertices.yaml]
+"""
+
+import argparse
+import numpy as np
+from scipy.special import comb as scipy_comb
+import yaml
+import os
+import sys
+
+
+def build_pixel_jacobian(uc, vc, inv_z, kx, ky):
+    """
+    Build the 2x6 image Jacobian in pixel coordinates.
+
+    From Wang 2014 Eq.(4):
+      J_si = [[-kx/z,     0,   (u-u0)/z,  (u-u0)(v-v0)/kx,  -(kx+(u-u0)^2/kx),   kx(v-v0)/ky],
+              [    0,  -ky/z,   (v-v0)/z,  ky+(v-v0)^2/ky,   -(u-u0)(v-v0)/ky,  -ky(u-u0)/kx]]
+
+    Here uc = u - u0, vc = v - v0 (centered pixel coords), inv_z = 1/z.
+    """
+    J = np.zeros((2, 6))
+    J[0, 0] = -kx * inv_z
+    J[0, 2] = uc * inv_z
+    J[0, 3] = uc * vc / kx
+    J[0, 4] = -(kx + uc * uc / kx)
+    J[0, 5] = kx * vc / ky
+    J[1, 1] = -ky * inv_z
+    J[1, 2] = vc * inv_z
+    J[1, 3] = ky + vc * vc / ky
+    J[1, 4] = -(uc * vc / ky)
+    J[1, 5] = -ky * uc / kx
+    return J
+
+
+def bernstein_matrix(M, degree):
+    """
+    Build the M x (degree+1) Bernstein weight matrix.
+
+    For M uniformly-spaced parameter values t_m in [0, 1]:
+      W[m, i] = C(d, i) * t_m^i * (1 - t_m)^(d-i)
+
+    Properties:
+      W[m, i] >= 0            (non-negative)
+      sum_i W[m, i] = 1       (partition of unity)
+      rank(W) = degree + 1    (full column rank when M >= degree + 1)
+
+    Returns:
+      W: (M, degree+1) weight matrix
+      t: (M,) parameter values in [0, 1]
+    """
+    t = np.linspace(0, 1, M)
+    d = degree
+    W = np.zeros((M, d + 1))
+    for i in range(d + 1):
+        W[:, i] = scipy_comb(d, i, exact=True) * (t ** i) * ((1 - t) ** (d - i))
+    return W, t
+
+
+def n_mode_product(tensor, matrix, mode):
+    """
+    Compute the n-mode product of a tensor with a matrix.
+    T x_n M: contracts mode 'mode' of tensor with columns of M.
+    """
+    result = np.tensordot(matrix, tensor, axes=([1], [mode]))
+    result = np.moveaxis(result, 0, mode)
+    return result
+
+
+def hosvd_ranks(tensor_4d, sv_threshold=1e-10):
+    """
+    Compute HOSVD ranks for verification (does NOT produce the TP model).
+    Confirms that the Jacobian tensor has the expected polynomial rank
+    structure: (3, 3, 2) for degree (2, 2, 1).
+    """
+    ranks = []
+    for n in range(3):
+        T_n = np.moveaxis(tensor_4d, n, 0)
+        M_n = T_n.shape[0]
+        T_n_mat = T_n.reshape(M_n, -1)
+        S = np.linalg.svd(T_n_mat, compute_uv=False)
+        R_n = int(np.sum(S > sv_threshold * S[0]))
+        R_n = max(R_n, 1)
+        ranks.append(R_n)
+        print(f"    Mode-{n}: rank = {R_n}  "
+              f"(top SVs: {S[:min(5, len(S))]}, "
+              f"gap: {S[R_n-1]:.2e} -> {S[min(R_n, len(S)-1)]:.2e})")
+    return ranks
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Offline TP Model Transformation for IBVS Jacobian (Wang 2014)"
+    )
+    parser.add_argument("--output", type=str,
+                        default=os.path.join(os.path.dirname(__file__),
+                                             "..", "config", "tp_vertices.yaml"),
+                        help="Output YAML file path")
+    parser.add_argument("--kx", type=float, default=554.254691191187,
+                        help="Pixel focal length kx = fx")
+    parser.add_argument("--ky", type=float, default=554.254691191187,
+                        help="Pixel focal length ky = fy")
+    parser.add_argument("--uc_min", type=float, default=-300.0)
+    parser.add_argument("--uc_max", type=float, default=300.0)
+    parser.add_argument("--vc_min", type=float, default=-220.0)
+    parser.add_argument("--vc_max", type=float, default=220.0)
+    parser.add_argument("--z_min", type=float, default=0.15)
+    parser.add_argument("--z_max", type=float, default=1.2)
+    parser.add_argument("--M", type=int, default=50,
+                        help="Verification grid points per dim (rank check only)")
+
+    args = parser.parse_args()
+
+    print("=" * 60)
+    print("TP Model Transformation for IBVS Image Jacobian")
+    print("Wang et al. (2014) — Bernstein Basis (exact CNO)")
+    print("=" * 60)
+
+    kx, ky = args.kx, args.ky
+    inv_z_min = 1.0 / args.z_max
+    inv_z_max = 1.0 / args.z_min
+
+    print(f"\nCamera: kx={kx:.4f}, ky={ky:.4f}")
+    print(f"Transformation space Omega:")
+    print(f"  u_c in [{args.uc_min:.1f}, {args.uc_max:.1f}] px")
+    print(f"  v_c in [{args.vc_min:.1f}, {args.vc_max:.1f}] px")
+    print(f"  1/z in [{inv_z_min:.4f}, {inv_z_max:.4f}] "
+          f"(Z in [{args.z_min}, {args.z_max}] m)")
+
+    # Polynomial degrees of the image Jacobian in each scheduling variable
+    deg_uc = 2   # quadratic in uc  (from J[0,4], J[0,3])
+    deg_vc = 2   # quadratic in vc  (from J[1,3], J[1,4])
+    deg_iz = 1   # linear   in 1/z  (from J[0,0], J[1,1], J[0,2], J[1,2])
+
+    R = [deg_uc + 1, deg_vc + 1, deg_iz + 1]  # [3, 3, 2]
+    R_total = R[0] * R[1] * R[2]               # 18
+
+    print(f"\nPolynomial degrees: uc={deg_uc}, vc={deg_vc}, 1/z={deg_iz}")
+    print(f"Bernstein ranks: {R[0]} x {R[1]} x {R[2]} = {R_total} vertices")
+
+    # =========================================================================
+    # STEP 1: HOSVD rank verification (optional, confirms polynomial structure)
+    # =========================================================================
+    M = args.M
+    print(f"\nSTEP 1: HOSVD rank verification on {M}x{M}x{M} grid...")
+    D = 12
+    tensor_verify = np.zeros((M, M, M, D))
+    uc_g = np.linspace(args.uc_min, args.uc_max, M)
+    vc_g = np.linspace(args.vc_min, args.vc_max, M)
+    iz_g = np.linspace(inv_z_min, inv_z_max, M)
+    for i, uc in enumerate(uc_g):
+        for j, vc in enumerate(vc_g):
+            for k, iz in enumerate(iz_g):
+                tensor_verify[i, j, k, :] = build_pixel_jacobian(
+                    uc, vc, iz, kx, ky).flatten()
+
+    ranks = hosvd_ranks(tensor_verify)
+    expected = [deg_uc + 1, deg_vc + 1, deg_iz + 1]
+    assert ranks == expected, (
+        f"Unexpected HOSVD ranks {ranks} (expected {expected}). "
+        f"The Jacobian may not be polynomial of the expected degree.")
+    print(f"  HOSVD ranks = {ranks} — matches polynomial structure. OK.")
+
+    # =========================================================================
+    # STEP 2: Build Bernstein weight matrices
+    # =========================================================================
+    # Use M_fit >= degree+1 sample points per mode for the least-squares fit.
+    # With Bernstein basis evaluated at M_fit uniform points, the system is
+    # EXACT for polynomial functions (the Jacobian IS polynomial of the
+    # matching degree), so M_fit = degree+1 suffices. We use a moderate M_fit
+    # for numerical conditioning.
+    M_fit = 20  # points per mode for fitting (reconstruction is exact)
+    print(f"\nSTEP 2: Building Bernstein weight matrices (M_fit={M_fit})...")
+
+    W_uc, t_uc = bernstein_matrix(M_fit, deg_uc)
+    W_vc, t_vc = bernstein_matrix(M_fit, deg_vc)
+    W_iz, t_iz = bernstein_matrix(M_fit, deg_iz)
+
+    # Map t in [0,1] back to physical parameter values
+    uc_fit = args.uc_min + t_uc * (args.uc_max - args.uc_min)
+    vc_fit = args.vc_min + t_vc * (args.vc_max - args.vc_min)
+    iz_fit = inv_z_min + t_iz * (inv_z_max - inv_z_min)
+
+    print(f"  W_uc: {W_uc.shape}, rank={np.linalg.matrix_rank(W_uc)}")
+    print(f"  W_vc: {W_vc.shape}, rank={np.linalg.matrix_rank(W_vc)}")
+    print(f"  W_iz: {W_iz.shape}, rank={np.linalg.matrix_rank(W_iz)}")
+
+    # Verify weight properties
+    for name, W in [("W_uc", W_uc), ("W_vc", W_vc), ("W_iz", W_iz)]:
+        assert np.all(W >= -1e-15), f"{name} has negative entries"
+        row_sums = W.sum(axis=1)
+        assert np.allclose(row_sums, 1.0), f"{name} rows don't sum to 1"
+    print("  All Bernstein weights: non-negative, sum-to-1. CNO type confirmed.")
+
+    # =========================================================================
+    # STEP 3: Sample Jacobian and compute core tensor (Bernstein coefficients)
+    # =========================================================================
+    print(f"\nSTEP 3: Computing Bernstein core tensor...")
+    tensor_fit = np.zeros((M_fit, M_fit, M_fit, D))
+    for i, uc in enumerate(uc_fit):
+        for j, vc in enumerate(vc_fit):
+            for k, iz in enumerate(iz_fit):
+                tensor_fit[i, j, k, :] = build_pixel_jacobian(
+                    uc, vc, iz, kx, ky).flatten()
+
+    # Core = T x_0 W_uc^+ x_1 W_vc^+ x_2 W_iz^+
+    core = tensor_fit.copy()
+    for n, W in enumerate([W_uc, W_vc, W_iz]):
+        W_pinv = np.linalg.pinv(W)
+        core = n_mode_product(core, W_pinv, n)
+
+    print(f"  Core tensor shape: {core.shape}  (expected {tuple(R) + (D,)})")
+    assert core.shape == (R[0], R[1], R[2], D)
+
+    # =========================================================================
+    # STEP 4: Verify exact reconstruction
+    # =========================================================================
+    print(f"\nSTEP 4: Verifying reconstruction...")
+
+    # On the fitting grid (should be exact)
+    T_recon_fit = core.copy()
+    for n, W in enumerate([W_uc, W_vc, W_iz]):
+        T_recon_fit = n_mode_product(T_recon_fit, W, n)
+    err_fit = np.linalg.norm(tensor_fit - T_recon_fit)
+    rel_fit = err_fit / np.linalg.norm(tensor_fit)
+    print(f"  Fitting grid ({M_fit}^3): relative error = {rel_fit:.2e}")
+
+    # On the independent verification grid (also should be exact for polynomial)
+    M_ver = M
+    W_uc_ver, _ = bernstein_matrix(M_ver, deg_uc)
+    W_vc_ver, _ = bernstein_matrix(M_ver, deg_vc)
+    W_iz_ver, _ = bernstein_matrix(M_ver, deg_iz)
+
+    T_recon_ver = core.copy()
+    for n, W in enumerate([W_uc_ver, W_vc_ver, W_iz_ver]):
+        T_recon_ver = n_mode_product(T_recon_ver, W, n)
+    err_ver = np.linalg.norm(tensor_verify - T_recon_ver)
+    rel_ver = err_ver / np.linalg.norm(tensor_verify)
+    print(f"  Verification grid ({M_ver}^3): relative error = {rel_ver:.2e}")
+
+    if rel_ver > 0.01:
+        print(f"  WARNING: Verification error {rel_ver:.4f} > 1%")
+    else:
+        print(f"  Reconstruction is exact (polynomial degree matches). OK.")
+
+    # =========================================================================
+    # Extract vertex Jacobians (Bernstein control points)
+    # =========================================================================
+    print(f"\n  Extracting {R_total} vertex Jacobian matrices...")
+    vertices = []
+    for r1 in range(R[0]):
+        for r2 in range(R[1]):
+            for r3 in range(R[2]):
+                J_vertex = core[r1, r2, r3, :].reshape(2, 6)
+                vertices.append(J_vertex)
+
+    # Report vertex statistics
+    norms = [np.linalg.norm(v) for v in vertices]
+    print(f"  Vertex norms: min={min(norms):.2f}, max={max(norms):.2f}")
+    for idx, v in enumerate(vertices):
+        print(f"    Vertex {idx}: norm={np.linalg.norm(v):.4f}")
+
+    Jmin = np.linalg.norm(tensor_verify.reshape(-1, D), axis=1).min()
+    Jmax = np.linalg.norm(tensor_verify.reshape(-1, D), axis=1).max()
+    print(f"  Actual Jacobian norm range: [{Jmin:.2f}, {Jmax:.2f}]")
+    print(f"  Convex hull contains all Jacobians by Bernstein hull property.")
+
+    # =========================================================================
+    # Save to YAML
+    # =========================================================================
+    output_path = os.path.abspath(args.output)
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+
+    data = {
+        "tp_model": {
+            "method": "Bernstein_CNO_exact",
+            "paper": "Wang2014_AsianJournalControl",
+            "num_vertices": int(R_total),
+            "ranks": [int(r) for r in R],
+            "polynomial_degrees": {
+                "uc": int(deg_uc),
+                "vc": int(deg_vc),
+                "inv_z": int(deg_iz),
+            },
+            "camera": {
+                "kx": float(kx),
+                "ky": float(ky),
+            },
+            "transformation_space": {
+                "uc_min": float(args.uc_min),
+                "uc_max": float(args.uc_max),
+                "vc_min": float(args.vc_min),
+                "vc_max": float(args.vc_max),
+                "inv_z_min": float(inv_z_min),
+                "inv_z_max": float(inv_z_max),
+                "z_min": float(args.z_min),
+                "z_max": float(args.z_max),
+            },
+            "reconstruction_relative_error": float(rel_ver),
+            "vertices": []
+        }
+    }
+
+    for idx, v in enumerate(vertices):
+        vertex_dict = {
+            "index": int(idx),
+            "matrix_2x6": [float(x) for x in v.flatten()]
+        }
+        data["tp_model"]["vertices"].append(vertex_dict)
+
+    with open(output_path, 'w') as f:
+        yaml.dump(data, f, default_flow_style=False, sort_keys=False)
+
+    print(f"\n  Saved to: {output_path}")
+    print(f"  {R_total} vertex matrices x 2x6 = {R_total * 12} parameters")
+    print("=" * 60)
+    print("TP Model Transformation COMPLETE")
+    print(f"  Method: Bernstein basis (exact CNO, Wang 2014 faithful)")
+    print(f"  Vertices: R = {R[0]} x {R[1]} x {R[2]} = {R_total}")
+    print("=" * 60)
+
+
+if __name__ == "__main__":
+    main()

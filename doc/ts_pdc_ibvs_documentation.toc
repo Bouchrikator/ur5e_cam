@@ -1,0 +1,62 @@
+\babel@toc {french}{}
+\contentsline {section}{\numberline {1}Introduction et Vue d'Ensemble}{3}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Le Problème}{3}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}La Solution : Erreur Réduite de Chaumette}{3}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Modèle Flou TS}{3}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}Loi de Commande PDC}{3}{subsection.1.4}%
+\contentsline {section}{\numberline {2}Fondements Théoriques}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Matrice d'Interaction}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Coordonnées Normalisées}{3}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Pseudo-Inverse}{4}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}L'Erreur Réduite de Chaumette : Clé de la Stabilité LMI}{4}{subsection.2.4}%
+\contentsline {subsubsection}{\numberline {2.4.1}Notations de Chaumette}{4}{subsubsection.2.4.1}%
+\contentsline {subsubsection}{\numberline {2.4.2}Problème avec l'Erreur Brute $\mathbf {e} \in \mathbb {R}^8$}{4}{subsubsection.2.4.2}%
+\contentsline {subsubsection}{\numberline {2.4.3}Solution : L'Erreur Réduite $\mathbf {e}_r$}{4}{subsubsection.2.4.3}%
+\contentsline {subsubsection}{\numberline {2.4.4}Dynamique de l'Erreur Réduite $\dot {\mathbf {e}}_r$}{5}{subsubsection.2.4.4}%
+\contentsline {subsubsection}{\numberline {2.4.5}Composantes de l'Erreur Réduite $\mathbf {e}_r$}{5}{subsubsection.2.4.5}%
+\contentsline {subsubsection}{\numberline {2.4.6}Propriété Clé de $\mathbf {B}(Z)$}{5}{subsubsection.2.4.6}%
+\contentsline {subsubsection}{\numberline {2.4.7}Pourquoi la Conception LMI Devient Possible}{5}{subsubsection.2.4.7}%
+\contentsline {subsubsection}{\numberline {2.4.8}Lien avec la Preuve de Stabilité}{6}{subsubsection.2.4.8}%
+\contentsline {subsubsection}{\numberline {2.4.9}Résumé des Notations}{6}{subsubsection.2.4.9}%
+\contentsline {subsection}{\numberline {2.5}Fonctions d'Appartenance TS}{6}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}Conditions de Stabilité de Lyapunov}{7}{subsection.2.6}%
+\contentsline {section}{\numberline {3}Description des Fonctions}{7}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Constructeur : \texttt {UR5eTSIBVSLMI}}{7}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Méthodes d'Initialisation}{7}{subsection.3.2}%
+\contentsline {subsubsection}{\numberline {3.2.1}\texttt {buildPointInteractionMatrix}}{7}{subsubsection.3.2.1}%
+\contentsline {subsubsection}{\numberline {3.2.2}\texttt {buildStackedInteractionMatrix}}{7}{subsubsection.3.2.2}%
+\contentsline {subsubsection}{\numberline {3.2.3}\texttt {initializeMatrices}}{8}{subsubsection.3.2.3}%
+\contentsline {subsubsection}{\numberline {3.2.4}\texttt {setDefaultGains}}{8}{subsubsection.3.2.4}%
+\contentsline {subsubsection}{\numberline {3.2.5}\texttt {loadGainsFromYAML}}{8}{subsubsection.3.2.5}%
+\contentsline {subsubsection}{\numberline {3.2.6}\texttt {verifyStabilityOffline}}{8}{subsubsection.3.2.6}%
+\contentsline {subsubsection}{\numberline {3.2.7}\texttt {verifyLyapunovConditions}}{9}{subsubsection.3.2.7}%
+\contentsline {subsection}{\numberline {3.3}Méthodes de Calcul de Commande}{9}{subsection.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.1}\texttt {computeTSMemberships}}{9}{subsubsection.3.3.1}%
+\contentsline {subsubsection}{\numberline {3.3.2}\texttt {computeReducedState}}{9}{subsubsection.3.3.2}%
+\contentsline {subsubsection}{\numberline {3.3.3}\texttt {computeControl}}{9}{subsubsection.3.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.4}\texttt {computeLyapunovValue}}{9}{subsubsection.3.3.4}%
+\contentsline {subsubsection}{\numberline {3.3.5}\texttt {estimateLyapunovDerivative}}{10}{subsubsection.3.3.5}%
+\contentsline {subsection}{\numberline {3.4}Méthodes de Détection de Caractéristiques}{10}{subsection.3.4}%
+\contentsline {subsubsection}{\numberline {3.4.1}\texttt {computePoseFromCorners}}{10}{subsubsection.3.4.1}%
+\contentsline {subsubsection}{\numberline {3.4.2}\texttt {estimateDepthFromArea}}{10}{subsubsection.3.4.2}%
+\contentsline {subsubsection}{\numberline {3.4.3}\texttt {orderCorners}}{10}{subsubsection.3.4.3}%
+\contentsline {subsubsection}{\numberline {3.4.4}\texttt {matchCornersTemporal}}{11}{subsubsection.3.4.4}%
+\contentsline {subsubsection}{\numberline {3.4.5}\texttt {computeEdgeFactor}}{11}{subsubsection.3.4.5}%
+\contentsline {subsection}{\numberline {3.5}Callback Principal}{11}{subsection.3.5}%
+\contentsline {subsubsection}{\numberline {3.5.1}\texttt {imageCb}}{11}{subsubsection.3.5.1}%
+\contentsline {subsection}{\numberline {3.6}Méthodes de Debug/Visualisation}{12}{subsection.3.6}%
+\contentsline {subsubsection}{\numberline {3.6.1}\texttt {publishDebugTopics}}{12}{subsubsection.3.6.1}%
+\contentsline {subsubsection}{\numberline {3.6.2}\texttt {publishVisualization}}{12}{subsubsection.3.6.2}%
+\contentsline {section}{\numberline {4}Résumé des Symboles Mathématiques}{12}{section.4}%
+\contentsline {section}{\numberline {5}Résultats de la Conception LMI}{12}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Gains PDC Calculés}{12}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Vérification des Conditions LMI}{13}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Stabilité en Boucle Fermée}{13}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Validation Expérimentale : Décroissance de la Fonction de Lyapunov}{14}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Conclusion de la Conception}{15}{subsection.5.5}%
+\contentsline {section}{\numberline {6}Paramètres de Configuration}{15}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Paramètres Caméra}{15}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Paramètres Cible}{15}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Paramètres TS}{15}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}Limites de Vitesse}{15}{subsection.6.4}%
+\contentsline {section}{\numberline {7}Références}{15}{section.7}%

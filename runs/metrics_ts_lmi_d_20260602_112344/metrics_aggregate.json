@@ -1,0 +1,22 @@
+{
+  "ts_lmi_d": {
+    "n": 1.0,
+    "success_rate_percent": 100.0,
+    "final_max_point_error_px_mean": 1.8779911126480664,
+    "final_max_point_error_px_std": 0.0,
+    "time_to_convergence_s_mean": 13.439407999999998,
+    "time_to_convergence_s_std": 0.0,
+    "error_auc_px_s_mean": 1494.983942291886,
+    "error_auc_px_s_std": 0.0,
+    "control_effort_mean": 2.2050893958115187,
+    "control_effort_std": 0.0,
+    "saturation_percent_mean": 0.4611837048424289,
+    "saturation_percent_std": 0.0,
+    "min_visibility_margin_px_mean": 116.17236300000002,
+    "min_visibility_margin_px_std": 0.0,
+    "mean_solve_time_ms_mean": 0.0,
+    "mean_solve_time_ms_std": 0.0,
+    "max_solve_time_ms_mean": 0.0,
+    "max_solve_time_ms_std": 0.0
+  }
+}

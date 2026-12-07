@@ -1,0 +1,147 @@
+<launch>
+  <!--
+    REAL UR5 + RealSense D435 + CLASSIC IBVS (ur5e_ibvs_node)
+    ========================================================
+    Same plumbing as ur5e_real_ts_ibvs_lmi_discrete.launch (static TF +
+    twist_to_joint_trajectory bridge), but runs the *plain* Chaumette IBVS
+    controller `ur5e_ibvs_node` for a head-to-head comparison against the
+    TS-PDC-LMI controller.
+
+    Prerequisites (in separate terminals BEFORE this file):
+      Terminal 1: bash scripts/boot_ur5_real.sh
+      Terminal 2: (Play External Control on the pendant)
+
+    Usage:
+      roslaunch ur5e_ibvs ur5e_real_ibvs_demo.launch
+      roslaunch ur5e_ibvs ur5e_real_ibvs_demo.launch lambda:=0.8 vel_scale:=0.2
+  -->
+
+  <param name="/use_sim_time" value="false" />
+
+  <!-- =========================================== -->
+  <!-- STATIC TF: tool0 -> camera_color_optical_frame
+       (defaults to identity; override via mount_* args until you have a
+       proper hand-eye calibration result)
+  -->
+  <!-- =========================================== -->
+  <arg name="mount_x"     default="0.0" />
+  <arg name="mount_y"     default="0.0" />
+  <arg name="mount_z"     default="0.0" />
+  <arg name="mount_roll"  default="0.0" />
+  <arg name="mount_pitch" default="0.0" />
+  <arg name="mount_yaw"   default="0.0" />
+
+  <node pkg="tf2_ros" type="static_transform_publisher"
+        name="tool0_to_camera_color_optical_frame"
+        args="$(arg mount_x) $(arg mount_y) $(arg mount_z)
+              $(arg mount_yaw) $(arg mount_pitch) $(arg mount_roll)
+              tool0 camera_color_optical_frame" />
+
+  <!-- =========================================== -->
+  <!-- TWIST-TO-JOINT BRIDGE                       -->
+  <!-- =========================================== -->
+  <arg name="vel_scale"          default="0.05" />
+  <arg name="bridge_damping"     default="0.30" />
+  <arg name="bridge_dt"          default="0.05" />
+  <arg name="joint_limit_margin" default="0.4" />
+  <arg name="null_space_gain"    default="0.0" />
+
+  <node pkg="twist_to_joint_trajectory"
+        type="twist_to_joint_trajectory_node"
+        name="twist_to_joint_trajectory"
+        output="screen">
+    <param name="servo_topic"            value="/servo_server/delta_twist_cmds" />
+    <param name="joint_trajectory_topic" value="/scaled_pos_joint_traj_controller/command" />
+    <param name="dt"                     value="$(arg bridge_dt)" />
+    <param name="vel_scale"              value="$(arg vel_scale)" />
+    <param name="enabled"                value="true" />
+    <param name="damping"                value="$(arg bridge_damping)" />
+    <param name="joint_limit_margin"     value="$(arg joint_limit_margin)" />
+    <param name="null_space_gain"        value="$(arg null_space_gain)" />
+    <param name="base_link"              value="base_link" />
+    <param name="tip_link"               value="wrist_3_link" />
+  </node>
+
+  <!-- =========================================== -->
+  <!-- CLASSIC IBVS NODE (ur5e_ibvs_node)          -->
+  <!-- =========================================== -->
+  <arg name="camera_name"     default="camera" />
+  <arg name="lambda"          default="0.5"
+       doc="Classic IBVS gain: v_c = -lambda * L_e^+ * e" />
+  <arg name="max_linear_vel"  default="0.02"
+       doc="Hard cap on linear TCP velocity (m/s)." />
+  <arg name="max_angular_vel" default="0.05"
+       doc="Hard cap on angular TCP velocity (rad/s)." />
+
+  <arg name="cube_size_x" default="0.075" />
+  <arg name="cube_size_y" default="0.06" />
+  <arg name="depth_topic" default="/$(arg camera_name)/aligned_depth_to_color/image_raw" />
+  <arg name="use_depth_for_Z" default="true" />
+     <arg name="record_data" default="true" />
+     <arg name="record_csv" default="" />
+
+  <node pkg="ur5e_ibvs"
+        type="ur5e_ibvs_node"
+        name="ur5e_ibvs"
+        output="screen">
+
+    <param name="image_topic"   value="/$(arg camera_name)/color/image_raw" />
+    <param name="servo_topic"   value="/servo_server/delta_twist_cmds" />
+    <param name="command_frame" value="camera_color_optical_frame" />
+
+    <!-- Pull intrinsics from the RealSense CameraInfo. The cam_* params below
+         are only used as a fallback if the topic doesn't publish in time. -->
+    <param name="camera_info_topic" value="/$(arg camera_name)/color/camera_info" />
+    <param name="camera_info_timeout" value="5.0" />
+
+    <!-- Camera intrinsics (RealSense D435 fallback @ 640x480) -->
+    <param name="cam_px" value="615.0" />
+    <param name="cam_py" value="615.0" />
+    <param name="cam_u0" value="320.0" />
+    <param name="cam_v0" value="240.0" />
+
+    <!-- Target / IBVS parameters -->
+    <param name="cube_size"       value="0.05" />
+    <param name="cube_size_x"     value="$(arg cube_size_x)" />
+    <param name="cube_size_y"     value="$(arg cube_size_y)" />
+    <param name="desired_Z"       value="0.4" />
+    <param name="error_threshold" value="0.03" />
+    <param name="convergence_frames" value="1" />
+    <param name="lambda"          value="$(arg lambda)" />
+
+    <!-- D435 depth stream override (per-corner pixel median patch) -->
+    <param name="depth_topic"     value="$(arg depth_topic)" />
+    <param name="use_depth_for_Z" value="$(arg use_depth_for_Z)" />
+    <param name="depth_window"    value="4" />
+    <param name="depth_min"       value="0.05" />
+    <param name="depth_max"       value="5.0" />
+
+     <!-- Comparison recorder -->
+     <param name="record_data"      value="$(arg record_data)" />
+     <param name="record_csv"       value="$(arg record_csv)" />
+     <param name="record_base_link" value="base_link" />
+     <param name="record_ee_link"   value="tool0" />
+
+    <!-- Velocity caps (real-robot conservative) -->
+    <param name="max_linear_vel"  value="$(arg max_linear_vel)" />
+    <param name="max_angular_vel" value="$(arg max_angular_vel)" />
+
+    <!-- Target tracking -->
+    <param name="max_lost_frames" value="5" />
+    <param name="edge_margin"     value="50.0" />
+
+    <!-- HSV red detection -->
+    <param name="h_low1"  value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2"  value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min"   value="100" />
+    <param name="v_min"   value="100" />
+    <param name="min_area" value="100.0" />
+  </node>
+
+  <!-- Visualization -->
+  <node pkg="rqt_image_view" type="rqt_image_view"
+        name="ibvs_viz"
+        args="/ibvs/visualization" />
+</launch>

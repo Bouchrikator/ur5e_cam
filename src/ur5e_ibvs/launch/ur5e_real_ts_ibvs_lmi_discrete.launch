@@ -1,0 +1,258 @@
+<launch>
+  <!--
+    REAL UR5 + RealSense D435 + TS-PDC IBVS LMI Discrete Controller
+    
+    This launch file brings up the complete pipeline for running the
+    discrete-time Takagi-Sugeno IBVS controller on the REAL UR5 robot
+    with a wrist-mounted Intel RealSense D435 camera.
+    
+    Prerequisites (launch in separate terminals BEFORE this file):
+      Terminal 1: roslaunch ur_robot_driver ur5_bringup.launch robot_ip:=192.168.1.133
+      Terminal 2: (start the external control program on the teach pendant)
+    
+    Usage:
+      roslaunch ur5e_ibvs ur5e_real_ts_ibvs_lmi_discrete.launch
+      
+    Optional overrides:
+      roslaunch ur5e_ibvs ur5e_real_ts_ibvs_lmi_discrete.launch vel_scale:=0.2 max_linear_vel:=0.05
+      
+    Default speeds are deliberately tiny (vel_scale=0.05, 2 cm/s, 3 deg/s) for
+    a first run after calibration. Increase only when you trust the controller.
+  -->
+
+  <!-- =========================================== -->
+  <!-- REAL ROBOT FLAGS                            -->
+  <!-- =========================================== -->
+  <param name="/use_sim_time" value="false" />
+
+  <!-- =========================================== -->
+  <!-- ROBOT DESCRIPTION (for TF + Jacobian)       -->
+  <!--                                             -->
+  <!-- Default = false because boot_ur5_real.sh    -->
+  <!-- already starts the driver which loads       -->
+  <!-- /robot_description and a robot_state_publ.  -->
+  <!-- Set load_robot_description:=true only when  -->
+  <!-- launching this file standalone.             -->
+  <!-- =========================================== -->
+  <arg name="load_robot_description" default="false" />
+  <group if="$(arg load_robot_description)">
+    <param name="robot_description"
+           command="$(find xacro)/xacro '$(find myur5e_description)/urdf/myur5e_robot.urdf.xacro'" />
+    <node pkg="robot_state_publisher" type="robot_state_publisher"
+          name="robot_state_publisher" output="screen" />
+  </group>
+
+  <!-- =========================================== -->
+  <!-- INTEL REALSENSE D435 CAMERA                 -->
+  <!--                                             -->
+  <!-- Default = false because boot_ur5_real.sh    -->
+  <!-- already starts the camera. Set              -->
+  <!-- launch_realsense:=true if running standalone-->
+  <!-- =========================================== -->
+  <arg name="launch_realsense" default="false" />
+  <arg name="camera_name" default="camera" />
+  <arg name="camera_serial" default="" />
+  <arg name="color_width" default="640" />
+  <arg name="color_height" default="480" />
+  <arg name="color_fps" default="30" />
+  <arg name="enable_depth" default="true" />
+  <arg name="align_depth" default="true" />
+
+  <include if="$(arg launch_realsense)"
+           file="$(find realsense2_camera)/launch/rs_camera.launch">
+    <arg name="camera" value="$(arg camera_name)" />
+    <arg name="serial_no" value="$(arg camera_serial)" />
+    <arg name="color_width" value="$(arg color_width)" />
+    <arg name="color_height" value="$(arg color_height)" />
+    <arg name="color_fps" value="$(arg color_fps)" />
+    <arg name="enable_depth" value="$(arg enable_depth)" />
+    <arg name="align_depth" value="$(arg align_depth)" />
+    <arg name="filters" value="pointcloud" />
+  </include>
+
+  <!-- =========================================== -->
+  <!-- STATIC TF: tool0 -> camera_color_optical_frame                    -->
+  <!--                                                                   -->
+  <!-- The RealSense driver publishes the camera_link / camera_depth_*   -->
+  <!-- chain in its own orphan tree. We attach it to the robot tree by   -->
+  <!-- publishing tool0 -> camera_color_optical_frame DIRECTLY (skipping -->
+  <!-- camera_link to avoid a parent collision with the RealSense's own  -->
+  <!-- camera_link publisher).                                           -->
+  <!--                                                                   -->
+  <!-- Default rpy = (0, 0, 0) assumes the camera is mounted with        -->
+  <!--   optical Z (lens forward)  =  tool0 Z                            -->
+  <!--   optical X (image right)   =  tool0 X                            -->
+  <!--   optical Y (image down)    =  tool0 Y                            -->
+  <!-- Override empirically once you see which sign is wrong via the     -->
+  <!-- mr / mp / myaw flags on run_ibvs_real.sh.                         -->
+  <!-- =========================================== -->
+  <arg name="mount_x"     default="0.0" />
+  <arg name="mount_y"     default="0.0" />
+  <arg name="mount_z"     default="0.0" />
+  <arg name="mount_roll"  default="0.0" />
+  <arg name="mount_pitch" default="0.0" />
+  <arg name="mount_yaw"   default="0.0" />
+
+  <node pkg="tf2_ros" type="static_transform_publisher"
+        name="tool0_to_camera_color_optical_frame"
+        args="$(arg mount_x) $(arg mount_y) $(arg mount_z)
+              $(arg mount_yaw) $(arg mount_pitch) $(arg mount_roll)
+              tool0 camera_color_optical_frame" />
+
+  <!-- =========================================== -->
+  <!-- REMAP CAMERA TOPICS                         -->
+  <!-- RealSense publishes to /camera/color/...    -->
+  <!-- IBVS node expects a single image topic      -->
+  <!-- =========================================== -->
+
+  <!-- =========================================== -->
+  <!-- TWIST-TO-JOINT BRIDGE                       -->
+  <!-- =========================================== -->
+  <!-- =========================================== -->
+  <!-- TWIST-TO-JOINT BRIDGE                       -->
+  <!--                                             -->
+  <!-- Defaults below are intentionally VERY SLOW  -->
+  <!-- ("crawl mode") so a bad calibration cannot  -->
+  <!-- damage the arm or the workspace. Override   -->
+  <!-- on the command line as you gain confidence: -->
+  <!--   vel_scale:=0.2 max_linear_vel:=0.05       -->
+  <!--   max_angular_vel:=0.10                     -->
+  <!-- =========================================== -->
+  <arg name="vel_scale" default="0.05"
+       doc="Multiplier on commanded twist (0-1). 0.05 = crawl. Bump to 0.2 once you trust the calibration." />
+  <arg name="bridge_damping" default="0.30"
+       doc="Levenberg-Marquardt damping in the IK bridge. Higher = smoother, slower." />
+  <arg name="bridge_dt" default="0.05"
+       doc="Trajectory horizon for the IK bridge (s). Shorter = snappier." />
+  <arg name="joint_limit_margin" default="0.4"
+       doc="Stop earlier from joint limits (rad)." />
+  <arg name="null_space_gain" default="0.0"
+       doc="Null-space relaxation gain. KEEP AT 0 for IBVS — any positive value
+            attracts joints toward joint_preferred_={0,-1.57,1.57,-1.57,-1.57,0}
+            and dominates the tiny IBVS twists, making the EE drift up regardless
+            of image error. Only enable (small, e.g. 0.05) if you need limit
+            avoidance and your IBVS commands are larger than ~5 mm/s." />
+
+  <node pkg="twist_to_joint_trajectory"
+        type="twist_to_joint_trajectory_node"
+        name="twist_to_joint_trajectory"
+        output="screen">
+    <param name="servo_topic"            value="/servo_server/delta_twist_cmds" />
+    <param name="joint_trajectory_topic" value="/scaled_pos_joint_traj_controller/command" />
+    <param name="dt"                     value="$(arg bridge_dt)" />
+    <param name="vel_scale"              value="$(arg vel_scale)" />
+    <param name="enabled"                value="true" />
+    <param name="damping"                value="$(arg bridge_damping)" />
+    <param name="joint_limit_margin"     value="$(arg joint_limit_margin)" />
+    <param name="null_space_gain"        value="$(arg null_space_gain)" />
+    <param name="base_link"              value="base_link" />
+    <param name="tip_link"               value="wrist_3_link" />
+  </node>
+
+  <!-- =========================================== -->
+  <!-- DISCRETE-TIME TS-PDC-LMI IBVS NODE          -->
+  <!-- =========================================== -->
+  <arg name="max_linear_vel"  default="0.02"
+       doc="Hard cap on linear TCP velocity (m/s). 0.02 = 2 cm/s, intentionally tiny." />
+  <arg name="max_angular_vel" default="0.05"
+       doc="Hard cap on angular TCP velocity (rad/s). 0.05 ~ 3 deg/s, intentionally tiny." />
+  <arg name="gain_scale" default="1.0"
+       doc="Runtime multiplier on the LMI-solved control u = -gain_scale*F*x. 1 = nominal, larger = faster (may exceed the offline stability proof)." />
+
+  <arg name="cube_size_x" default="0.075"
+       doc="Target rectangle width (m), camera-X axis side." />
+  <arg name="cube_size_y" default="0.06"
+       doc="Target rectangle height (m), camera-Y axis side." />
+  <arg name="depth_topic" default="/$(arg camera_name)/aligned_depth_to_color/image_raw"
+       doc="D435 aligned depth image (16UC1, mm). Set empty to disable depth-based Z." />
+  <arg name="use_depth_for_Z" default="true"
+       doc="When true, override PnP/area Z with the median depth at the target centroid." />
+  <arg name="record_data" default="true"
+       doc="Write one CSV row per control iteration for offline metric analysis." />
+  <arg name="record_csv" default=""
+       doc="Optional absolute CSV output path. Empty uses recorder timestamp default." />
+
+  <node pkg="ur5e_ibvs"
+        type="ur5e_ts_ibvs_lmi_discrete_node"
+        name="ur5e_ts_ibvs_lmi_discrete"
+        output="screen">
+    
+    <!-- Topics: RealSense D435 color image -->
+    <param name="image_topic"   value="/$(arg camera_name)/color/image_raw" />
+    <param name="servo_topic"   value="/servo_server/delta_twist_cmds" />
+    <!-- Frame the IBVS twist is published in. Same name the RealSense    -->
+    <!-- driver publishes the color image in. We bridge it to the robot   -->
+    <!-- tree via the static TF tool0 -> camera_color_optical_frame above -->
+    <!-- so twist_to_joint_trajectory can rotate it into base_link.       -->
+    <param name="command_frame" value="camera_color_optical_frame" />
+
+    <!-- Pull intrinsics from the RealSense CameraInfo. The cam_* params below
+         are only used as a fallback if the topic doesn't publish in time. -->
+    <param name="camera_info_topic" value="/$(arg camera_name)/color/camera_info" />
+    <param name="camera_info_timeout" value="5.0" />
+
+    <!-- Camera intrinsics (will be read from camera_info, these are fallbacks) -->
+    <!-- RealSense D435 typical @ 640x480 -->
+    <param name="cam_px" value="615.0" />
+    <param name="cam_py" value="615.0" />
+    <param name="cam_u0" value="320.0" />
+    <param name="cam_v0" value="240.0" />
+
+    <!-- Target parameters -->
+    <param name="cube_size" value="0.05" />
+    <param name="cube_size_x" value="$(arg cube_size_x)" />
+    <param name="cube_size_y" value="$(arg cube_size_y)" />
+    <param name="desired_Z" value="0.4" />
+    <param name="error_threshold" value="0.01" />
+    <param name="convergence_frames" value="2" />
+
+    <!-- D435 depth stream override (centroid-pixel median patch) -->
+    <param name="depth_topic" value="$(arg depth_topic)" />
+    <param name="use_depth_for_Z" value="$(arg use_depth_for_Z)" />
+    <param name="depth_window" value="4" />
+    <param name="depth_min" value="0.05" />
+    <param name="depth_max" value="5.0" />
+
+     <!-- Comparison recorder -->
+     <param name="record_data" value="$(arg record_data)" />
+     <param name="record_csv" value="$(arg record_csv)" />
+     <param name="record_base_link" value="base_link" />
+     <param name="record_ee_link" value="tool0" />
+    
+    <!-- TS-PDC depth parameters -->
+    <param name="Z0" value="0.5" />
+    <param name="Z_min" value="0.2" />
+    <param name="Z_max" value="1.0" />
+    
+    <!-- Discrete-time sampling period (~30Hz camera) -->
+    <param name="Ts" value="0.033" />
+    
+    <!-- LMI gains file -->
+    <param name="gains_file" value="$(find ur5e_ibvs)/config/ts_pdc_lmi_discrete_gains.yaml" />
+    
+    <!-- Velocity limits (conservative for real robot) -->
+    <param name="max_linear_vel" value="$(arg max_linear_vel)" />
+    <param name="max_angular_vel" value="$(arg max_angular_vel)" />
+    <param name="gain_scale" value="$(arg gain_scale)" />
+
+    <!-- Target tracking -->
+    <param name="max_lost_frames" value="5" />
+    <param name="edge_margin" value="50.0" />
+
+    <!-- HSV red detection thresholds -->
+    <param name="h_low1"  value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2"  value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min"   value="100" />
+    <param name="v_min"   value="100" />
+    <param name="min_area" value="100.0" />
+  </node>
+
+  <!-- =========================================== -->
+  <!-- VISUALIZATION (optional)                    -->
+  <!-- =========================================== -->
+  <node pkg="rqt_image_view" type="rqt_image_view" name="ibvs_viz"
+        args="/ts_ibvs_lmi_discrete/visualization" />
+
+</launch>

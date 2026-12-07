@@ -1,0 +1,71 @@
+# =============================================================================
+# moveit_servo configuration for the REAL UR5 + RealSense D435 (eye-in-hand)
+# Used by ur5e_real_ts_ibvs_lmi_discrete_servo.launch as the IK bridge in
+# place of twist_to_joint_trajectory.
+# =============================================================================
+
+use_gazebo: false
+
+## Properties of incoming commands
+# IBVS publishes geometry_msgs/TwistStamped in real units (m/s, rad/s).
+command_in_type: "speed_units"
+scale:
+  linear:  1.0
+  rotational: 1.0
+  joint: 0.01
+# Higher = trust filter more (smoother, more lag). 2.0 is a moderate default.
+low_pass_filter_coeff: 2.0
+
+## Properties of outgoing commands
+publish_period: 0.01     # 100 Hz internal loop (vs ~30 Hz of our old bridge).
+low_latency_mode: false
+
+# UR5 driver expects a JointTrajectory on /scaled_pos_joint_traj_controller/command.
+command_out_type: trajectory_msgs/JointTrajectory
+command_out_topic: /scaled_pos_joint_traj_controller/command
+
+publish_joint_positions: true
+publish_joint_velocities: false
+publish_joint_accelerations: false
+
+## MoveIt properties (must match ur5_moveit_config)
+move_group_name: manipulator
+planning_frame: base_link
+
+## Frames
+# ee_frame_name is what servo reports the EE pose in (informational only).
+ee_frame_name: tool0
+# robot_link_command_frame MUST be a real URDF link of the robot (servo does
+# kinematics in it). It is the fallback frame for incoming twists whose
+# header.frame_id is empty. Our IBVS always stamps the TwistStamped header
+# with 'camera_color_optical_frame', so servo transforms via TF from that
+# frame to planning_frame on every command — the eye-in-hand calibration is
+# preserved without lying about which links are in the URDF.
+robot_link_command_frame: tool0
+
+## Stopping behaviour
+incoming_command_timeout: 0.2
+num_outgoing_halt_msgs_to_publish: 4
+
+## Singularity handling (this is the main reason to switch away from our bridge)
+lower_singularity_threshold:  20    # condition number to start scaling down
+hard_stop_singularity_threshold: 50 # condition number to fully halt
+joint_limit_margin: 0.2
+
+## Topic names (kept at servo defaults; they end up under the node namespace,
+## i.e. /servo_server/delta_twist_cmds, which is exactly where our IBVS publishes).
+cartesian_command_in_topic: delta_twist_cmds
+joint_command_in_topic: delta_joint_cmds
+joint_topic: /joint_states
+status_topic: status
+
+## Collision checking
+# Disabled for the initial bring-up so a stale PlanningScene cannot stop the
+# arm unexpectedly. Re-enable once a CollisionScene is being maintained.
+check_collisions: false
+collision_check_rate: 10
+collision_check_type: threshold_distance
+self_collision_proximity_threshold: 0.01
+scene_collision_proximity_threshold: 0.03
+collision_distance_safety_factor: 1000
+min_allowable_collision_distance: 0.01

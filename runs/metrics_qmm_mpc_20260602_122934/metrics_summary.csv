@@ -1,0 +1,2 @@
+method,csv,samples,duration_s,success,final_max_point_error_px,final_error_norm_px,time_to_convergence_s,error_auc_px_s,control_effort,linear_effort,angular_effort,peak_linear_velocity,peak_angular_velocity,saturation_percent,min_visibility_margin_px,mean_solve_time_ms,max_solve_time_ms,solver_failure_count,lyapunov_decrease_percent
+qmm_mpc,/home/boucherikator/ur5e_cam/runs/recorder_qmm_mpc_20260602_122934.csv,0,nan,0,nan,nan,nan,0.0,0.0,0.0,0.0,nan,nan,nan,nan,0.0,0.0,0,nan

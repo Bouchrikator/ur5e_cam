@@ -1,0 +1,188 @@
+<launch>
+  <!--
+    REAL UR5 + RealSense D435 + QMM-MPC IBVS with UD TP vertices,
+    using moveit_servo as the IK bridge.
+  -->
+
+  <param name="/use_sim_time" value="false" />
+
+  <!-- RealSense / target -->
+  <arg name="camera_name" default="camera" />
+  <arg name="cube_size" default="0.05" />
+  <!-- Real cube is 7.5 cm (x) x 6.0 cm (y). cube_width/cube_height take
+       precedence over cube_size for desired-feature and pose computations. -->
+  <arg name="cube_width"  default="0.075" />
+  <arg name="cube_height" default="0.060" />
+  <arg name="desired_Z" default="0.4" />
+
+  <!-- Static mount TF: tool0 -> camera_color_optical_frame
+       Keep the same identity default used by the classic IBVS and TS-PDC-LMI
+       real launch files so controller comparisons use the same extrinsic. -->
+  <arg name="mount_x"     default="0.0" />
+  <arg name="mount_y"     default="0.0" />
+  <arg name="mount_z"     default="0.0" />
+  <arg name="mount_roll"  default="0.0" />
+  <arg name="mount_pitch" default="0.0" />
+  <arg name="mount_yaw"   default="0.0" />
+
+  <node pkg="tf2_ros" type="static_transform_publisher"
+        name="tool0_to_camera_color_optical_frame"
+        args="$(arg mount_x) $(arg mount_y) $(arg mount_z)
+              $(arg mount_yaw) $(arg mount_pitch) $(arg mount_roll)
+              tool0 camera_color_optical_frame" />
+
+  <!-- moveit_servo -->
+  <arg name="servo_config"
+       default="$(find ur5e_ibvs)/config/moveit_servo_ur5_real.yaml" />
+  <arg name="servo_publish_period" default="0.01" />
+  <arg name="servo_lpf" default="2.0" />
+
+  <node name="servo_server" pkg="moveit_servo" type="servo_server" output="screen">
+    <rosparam command="load" file="$(arg servo_config)" />
+    <param name="publish_period"        value="$(arg servo_publish_period)" />
+    <param name="low_pass_filter_coeff" value="$(arg servo_lpf)" />
+  </node>
+
+  <!-- QMM-MPC solver settings -->
+  <arg name="model_variant" default="1param" />
+  <arg name="solver" default="CLARABEL" />
+    <!-- Real UR5: solve time is typically 50-100 ms, so use a real-time
+      tolerance instead of the offline-accurate 1e-6 setting. -->
+    <arg name="solver_max_iters" default="1000" />
+    <arg name="solver_eps" default="1e-4" />
+  <arg name="qw_scale" default="1.0" />
+  <arg name="rw_scale" default="15000.0" />
+    <arg name="rw_linear_scale" default="18000.0" />
+    <arg name="rw_angular_scale" default="30000.0" />
+    <!-- Optical-axis (wz) angular weight, decoupled from wx/wy tilt. Lower than
+         rw_angular_scale so the solver prefers wrist_3 spin for in-plane
+         alignment instead of camera tilt. -->
+    <arg name="rw_wz_scale" default="6000.0" />
+
+  <node pkg="ur5e_ibvs"
+        type="qmm_mpc_solver_node.py"
+        name="qmm_mpc_solver_node"
+        output="screen">
+    <param name="vertex_file" value="$(find ur5e_ibvs)/config/tp_ud_vertices.yaml" />
+    <param name="model_variant" value="$(arg model_variant)" />
+    <param name="solver" value="$(arg solver)" />
+    <param name="solver_max_iters" value="$(arg solver_max_iters)" />
+    <param name="solver_eps" value="$(arg solver_eps)" />
+    <param name="Qw_scale" value="$(arg qw_scale)" />
+    <param name="Rw_scale" value="$(arg rw_scale)" />
+    <param name="Rw_linear_scale" value="$(arg rw_linear_scale)" />
+    <param name="Rw_angular_scale" value="$(arg rw_angular_scale)" />
+    <param name="Rw_wz_scale" value="$(arg rw_wz_scale)" />
+  </node>
+
+  <!-- QMM-MPC client / vision node -->
+    <!-- Conservative real-robot caps. Lateral image motion and depth motion are
+      separated because the real UR5/Servo loop scales aggressive coupled
+      commands heavily near wrist singularities. -->
+    <arg name="Ts" default="0.03" />
+    <arg name="max_linear_vel"  default="0.06" />
+    <arg name="max_lateral_vel" default="$(arg max_linear_vel)" />
+    <arg name="max_depth_vel"   default="0.12" />
+    <arg name="max_angular_vel" default="0.10" />
+  <arg name="convergence_threshold_px" default="3.0" />
+    <arg name="depth_ema_alpha"  default="0.8" />
+    <arg name="corner_ema_alpha" default="0.65" />
+
+    <arg name="velocity_decay_tau" default="0.25" />
+    <arg name="use_velocity_decay" default="false" />
+    <arg name="command_filter_alpha" default="0.45" />
+    <arg name="stale_command_timeout" default="0.30" />
+    <arg name="compensate_reference_point" default="true" />
+    <arg name="debug_twist_transform" default="true" />
+
+  <arg name="u_min_vis" default="20.0" />
+  <arg name="u_max_vis" default="620.0" />
+  <arg name="v_min_vis" default="20.0" />
+  <arg name="v_max_vis" default="460.0" />
+
+  <arg name="record_data" default="true" />
+  <arg name="record_csv" default="" />
+  <arg name="camera_info_topic" default="/$(arg camera_name)/color/camera_info" />
+  <arg name="camera_info_timeout" default="5.0" />
+  <arg name="depth_topic" default="/$(arg camera_name)/aligned_depth_to_color/image_raw" />
+  <arg name="use_depth_for_Z" default="true" />
+  <arg name="depth_window" default="4" />
+
+  <node pkg="ur5e_ibvs"
+        type="ur5e_qmm_ibvs_mpc_node"
+        name="ur5e_qmm_ibvs_mpc"
+        output="screen">
+    <param name="image_topic" value="/$(arg camera_name)/color/image_raw" />
+    <param name="servo_topic" value="/servo_server/delta_twist_cmds" />
+    <param name="command_frame" value="camera_color_optical_frame" />
+    <!-- moveit_servo requires header.frame_id to be a URDF link. The node
+         rotates the camera-frame twist into tool0 before publishing. -->
+    <param name="output_frame" value="tool0" />
+        <param name="compensate_reference_point" value="$(arg compensate_reference_point)" />
+      <param name="debug_twist_transform" value="$(arg debug_twist_transform)" />
+
+        <!-- Pull intrinsics from the RealSense CameraInfo. The cam_* params below
+          are only fallbacks if CameraInfo is unavailable. -->
+        <param name="camera_info_topic" value="$(arg camera_info_topic)" />
+        <param name="camera_info_timeout" value="$(arg camera_info_timeout)" />
+        <param name="depth_topic" value="$(arg depth_topic)" />
+        <param name="use_depth_for_Z" value="$(arg use_depth_for_Z)" />
+        <param name="depth_window" value="$(arg depth_window)" />
+        <param name="cam_px" value="615.0" />
+        <param name="cam_py" value="615.0" />
+    <param name="cam_u0" value="320.5" />
+    <param name="cam_v0" value="240.5" />
+
+    <param name="cube_size" value="$(arg cube_size)" />
+    <param name="cube_width"  value="$(arg cube_width)" />
+    <param name="cube_height" value="$(arg cube_height)" />
+    <param name="desired_Z" value="$(arg desired_Z)" />
+    <param name="Ts" value="$(arg Ts)" />
+
+    <!-- Conservative real-robot MPC velocity constraints -->
+    <param name="v_max_linear"  value="$(arg max_linear_vel)" />
+    <param name="v_max_lateral" value="$(arg max_lateral_vel)" />
+    <param name="v_max_depth"   value="$(arg max_depth_vel)" />
+    <param name="v_max_angular" value="$(arg max_angular_vel)" />
+
+    <param name="u_min_vis" value="$(arg u_min_vis)" />
+    <param name="u_max_vis" value="$(arg u_max_vis)" />
+    <param name="v_min_vis" value="$(arg v_min_vis)" />
+    <param name="v_max_vis" value="$(arg v_max_vis)" />
+    <param name="convergence_threshold_px" value="$(arg convergence_threshold_px)" />
+
+    <param name="depth_ema_alpha" value="$(arg depth_ema_alpha)" />
+    <param name="corner_ema_alpha" value="$(arg corner_ema_alpha)" />
+    <param name="Z_min" value="0.2" />
+    <param name="Z_max" value="1.0" />
+    <param name="max_lost_frames" value="10" />
+
+        <!-- Real-robot hold between MPC solves. The solver is slower than a
+          camera frame, so use a mild command blend and decay for safety. -->
+        <param name="velocity_decay_tau" value="$(arg velocity_decay_tau)" />
+        <param name="use_velocity_decay" value="$(arg use_velocity_decay)" />
+        <param name="command_filter_alpha" value="$(arg command_filter_alpha)" />
+        <param name="stale_command_timeout" value="$(arg stale_command_timeout)" />
+
+    <!-- Comparison recorder -->
+    <param name="record_data" value="$(arg record_data)" />
+    <param name="record_csv" value="$(arg record_csv)" />
+    <param name="record_base_link" value="base_link" />
+    <param name="record_ee_link" value="tool0" />
+
+    <!-- HSV red detection -->
+    <param name="h_low1" value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2" value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min" value="100" />
+    <param name="v_min" value="100" />
+    <param name="min_area" value="100.0" />
+
+    <param name="solver_service" value="/qmm_mpc_solver_node/solve_mpc" />
+  </node>
+
+  <node pkg="rqt_image_view" type="rqt_image_view"
+        name="qmm_ibvs_viz"
+        args="/qmm_ibvs_mpc/visualization" />
+</launch>

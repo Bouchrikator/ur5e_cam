@@ -1,0 +1,24 @@
+[
+  {
+    "csv": "/home/boucherikator/ur5e_cam/runs/ibvs_metrics/ts_lmi_d_20261015_131337/ts_lmi_d.csv",
+    "method": "ts_lmi_d",
+    "samples": 474,
+    "duration_s": 15.776520999999999,
+    "success": 0,
+    "final_max_point_error_px": 3.8541374758275153,
+    "final_error_norm_px": 6.024428666056747,
+    "time_to_convergence_s": NaN,
+    "error_auc_px_s": 294.79265918092455,
+    "control_effort": 0.05919752132054983,
+    "linear_effort": 0.023493884596160308,
+    "angular_effort": 0.03570363672438964,
+    "peak_linear_velocity": 0.13461600832367598,
+    "peak_angular_velocity": 0.16150900004953286,
+    "saturation_percent": 0.0,
+    "min_visibility_margin_px": 142.864716,
+    "mean_solve_time_ms": 0.0,
+    "max_solve_time_ms": 0.0,
+    "solver_failure_count": 0,
+    "lyapunov_decrease_percent": 77.42616033755274
+  }
+]

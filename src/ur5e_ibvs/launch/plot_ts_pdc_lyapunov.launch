@@ -1,0 +1,24 @@
+<launch>
+    <!-- TS-PDC Lyapunov and Membership Functions Plotter -->
+    <!-- 
+    Creates two plots:
+    1. Lyapunov function V(t) = x'Px (alone)
+    2. Membership functions h1 (far) and h2 (close) (same graph)
+    
+    Run with: roslaunch ur5e_ibvs plot_ts_pdc_lyapunov.launch duration:=30
+    -->
+    
+    <arg name="duration" default="30.0" doc="Recording duration in seconds"/>
+    
+    <!-- TS-PDC Parameters -->
+    <arg name="Z_min" default="0.2"/>
+    <arg name="Z_max" default="1.0"/>
+    <arg name="Z0" default="0.5"/>
+    
+    <node pkg="ur5e_ibvs" type="plot_ts_pdc_lyapunov_h.py" name="ts_pdc_lyapunov_plotter" output="screen"
+          args="--duration $(arg duration)">
+        <param name="Z_min" value="$(arg Z_min)"/>
+        <param name="Z_max" value="$(arg Z_max)"/>
+        <param name="Z0" value="$(arg Z0)"/>
+    </node>
+</launch>

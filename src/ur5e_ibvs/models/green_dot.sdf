@@ -1,0 +1,29 @@
+<?xml version="1.0" ?>
+<!--
+  Green dot target marker on the table surface.
+  A bright-green flat disc flush with the table for
+  visual servoing / cable manipulation reference.
+  Spawned as a separate static model — cannot be moved by the cable.
+-->
+<sdf version="1.5">
+  <model name="green_dot">
+    <static>true</static>
+    <link name="dot_link">
+      <visual name="dot_visual">
+        <geometry>
+          <cylinder>
+            <radius>0.025</radius>
+            <length>0.003</length>
+          </cylinder>
+        </geometry>
+        <material>
+          <ambient>0 1 0 1</ambient>
+          <diffuse>0 1 0 1</diffuse>
+          <specular>0.3 1.0 0.3 1</specular>
+          <emissive>0 0.6 0 1</emissive>
+        </material>
+      </visual>
+      <!-- No collision — the dot is purely visual so cable slides freely over it -->
+    </link>
+  </model>
+</sdf>

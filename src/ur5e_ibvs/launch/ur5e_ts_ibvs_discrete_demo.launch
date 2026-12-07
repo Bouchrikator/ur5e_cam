@@ -1,0 +1,146 @@
+<launch>
+  <!-- 
+    TS-IBVS DISCRETE Demo (with Forward Euler Discretization)
+    
+    This launch file runs the TS-IBVS controller with explicit discrete-time
+    model computation for MPC/LMI integration.
+    
+    Discrete-time model:
+      x(k+1) = A·x(k) + B(k)·u(k)
+    where:
+      x(k) = e(k) = s(k) - s*  (error vector, 8x1)
+      u(k) = v_c(k)            (camera velocity, 6x1)
+      A = I_8                  (identity)
+      B(k) = T_s · L(k)        (8x6, sampling period × interaction matrix)
+    
+    Debug topics published:
+      /ts_ibvs/discrete_e     - Error vector e(k) (8x1)
+      /ts_ibvs/discrete_L     - Interaction matrix L(k) (8x6, row-major)
+      /ts_ibvs/discrete_B     - Input matrix B(k) = T_s*L(k) (8x6, row-major)
+      /ts_ibvs/dt             - Sampling period T_s
+      /ts_ibvs/discrete_s     - Current features s(k) (8x1)
+      /ts_ibvs/discrete_s_star- Desired features s* (8x1)
+      /ts_ibvs/e_pred         - Predicted error e(k+1) (8x1)
+  -->
+
+  <!-- ============================================ -->
+  <!-- TF: camera_link → wrist_camera_optical_frame -->
+  <!-- ============================================ -->
+  <!-- The optical frame follows ROS convention: Z forward, X right, Y down
+       camera_link in Gazebo: typically X forward, Y left, Z up
+       Rotation: roll=-pi/2, yaw=-pi/2 transforms to optical convention -->
+  <node pkg="tf2_ros"
+        type="static_transform_publisher"
+        name="wrist_camera_optical_frame_broadcaster"
+        args="0 0 0 -1.5707963 0 -1.5707963 camera_link wrist_camera_optical_frame" />
+
+  <!-- Camera mode: "wrist" (default eye-in-hand D435) or "workspace" (fixed oblique camera) -->
+  <arg name="camera_mode" default="wrist" />
+
+  <!-- IBVS-related args — image topic switches based on camera_mode -->
+  <arg name="image_topic"   default="$(eval '/myur5e/wrist_camera/wrist_image_raw' if arg('camera_mode') == 'wrist' else '/myur5e/workspace_camera/workspace_image_raw')" />
+  <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
+  <!-- Use optical frame for ViSP velocities (Z forward toward scene) -->
+  <arg name="command_frame" default="$(eval 'wrist_camera_optical_frame' if arg('camera_mode') == 'wrist' else 'workspace_camera_optical_frame')" />
+
+  <!-- Bridge args -->
+  <arg name="start_twist_bridge" default="true" />
+  <arg name="bridge_dt"          default="0.05" />
+  <arg name="bridge_vel_scale"   default="1.0" />
+  <arg name="bridge_enabled"     default="true" />
+  <arg name="bridge_damping"     default="0.1" />
+  
+  <!-- Kinematic optimization params -->
+  <arg name="joint_limit_margin" default="0.25" />
+  <arg name="null_space_gain"    default="0.8" />
+
+  <!-- Twist -> JointTrajectory bridge node -->
+  <group if="$(arg start_twist_bridge)">
+    <node pkg="twist_to_joint_trajectory"
+          type="twist_to_joint_trajectory_node"
+          name="twist_to_joint_trajectory"
+          output="screen">
+      <param name="servo_topic"            value="$(arg servo_topic)" />
+      <param name="joint_trajectory_topic" value="/myur5e_arm_controller/command" />
+      <param name="dt"                     value="$(arg bridge_dt)" />
+      <param name="vel_scale"              value="$(arg bridge_vel_scale)" />
+      <param name="enabled"                value="$(arg bridge_enabled)" />
+      <param name="damping"                value="$(arg bridge_damping)" />
+      <param name="joint_limit_margin"     value="$(arg joint_limit_margin)" />
+      <param name="null_space_gain"        value="$(arg null_space_gain)" />
+      <param name="base_link"              value="base_link" />
+      <param name="tip_link"               value="wrist_3_link" />
+    </node>
+  </group>
+
+  <!-- TS-IBVS DISCRETE node (with Forward Euler Discretization) -->
+  <node pkg="ur5e_ibvs"
+        type="ur5e_ts_ibvs_discrete_node"
+        name="ur5e_ts_ibvs_discrete"
+        output="screen">
+    <param name="image_topic"   value="$(arg image_topic)" />
+    <param name="servo_topic"   value="$(arg servo_topic)" />
+    <param name="command_frame" value="$(arg command_frame)" />
+
+    <!-- Camera intrinsics (same as continuous TS-IBVS) -->
+    <param name="cam_px" value="554.254691191187" />
+    <param name="cam_py" value="554.254691191187" />
+    <param name="cam_u0" value="320.5" />
+    <param name="cam_v0" value="240.5" />
+
+    <!-- Target parameters -->
+    <param name="cube_size" value="0.05" />        <!-- 5cm cube -->
+    <param name="desired_Z" value="0.4" />         <!-- Desired distance to target -->
+    <param name="error_threshold" value="0.009" />
+    
+    <!-- ============================================ -->
+    <!-- DISCRETE-TIME PARAMETERS (Forward Euler)    -->
+    <!-- ============================================ -->
+    
+    <!-- Option 1: Fixed sampling period (default 30 Hz) -->
+    <param name="T_s" value="0.0333333" />
+    
+    <!-- Option 2: Compute dt from image timestamps (recommended) -->
+    <param name="use_timestamp_dt" value="true" />
+    
+    <!-- Safety clamps for dt (avoid spikes) -->
+    <param name="dt_min" value="0.005" />  <!-- Min 5 ms (200 Hz max) -->
+    <param name="dt_max" value="0.1" />    <!-- Max 100 ms (10 Hz min) -->
+    
+    <!-- ============================================ -->
+    <!-- TS FUZZY PARAMETERS (Takagi-Sugeno Model)   -->
+    <!-- ============================================ -->
+    
+    <!-- Premise variable bounds (depth Z) -->
+    <param name="Z_min" value="0.5" />             <!-- Minimum expected depth -->
+    <param name="Z_max" value="1.0" />             <!-- Maximum expected depth -->
+    
+    <!-- Local gains for each rule -->
+    <param name="lambda_1" value="0.7" />          <!-- Gain when close (Z≈Z_min) -->
+    <param name="lambda_2" value="0.3" />          <!-- Gain when far (Z≈Z_max) -->
+    
+    <!-- ============================================ -->
+    
+    <!-- Velocity limits -->
+    <param name="max_linear_vel" value="0.1" />
+    <param name="max_angular_vel" value="0.3" />
+
+    <!-- Target recovery parameters -->
+    <param name="max_lost_frames" value="10" />
+    <param name="edge_margin" value="50.0" />
+
+    <!-- Red detection thresholds -->
+    <param name="h_low1"  value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2"  value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min"   value="100" />
+    <param name="v_min"   value="100" />
+    <param name="min_area" value="100.0" />
+
+    <!-- Depth stress test (optional, set scale=1.0 bias=0.0 for normal) -->
+    <param name="depth_scale" value="1.0" />
+    <param name="depth_bias" value="0.0" />
+
+  </node>
+</launch>

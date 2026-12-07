@@ -5,10 +5,13 @@
   <!-- Reference: Chaumette & Hutchinson, IEEE R&A Mag 2006         -->
   <!-- ============================================================ -->
 
-  <!-- IBVS args -->
-  <arg name="image_topic"   default="/myur5e/wrist_camera/wrist_image_raw" />
+  <!-- Camera mode: "wrist" (default eye-in-hand D435) or "workspace" (fixed oblique camera) -->
+  <arg name="camera_mode" default="wrist" />
+
+  <!-- IBVS args — image topic switches based on camera_mode -->
+  <arg name="image_topic"   default="$(eval '/myur5e/wrist_camera/wrist_image_raw' if arg('camera_mode') == 'wrist' else '/myur5e/workspace_camera/workspace_image_raw')" />
   <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
-  <arg name="command_frame" default="camera_link" />
+  <arg name="command_frame" default="$(eval 'camera_link' if arg('camera_mode') == 'wrist' else 'workspace_camera_optical_frame')" />
 
   <!-- Interaction matrix type: "current", "desired", or "mean" -->
   <arg name="interaction_matrix_type" default="current" />

@@ -1,0 +1,24 @@
+[
+  {
+    "csv": "/home/boucherikator/ur5e_cam/runs/recorder_qmm_mpc_20260511_172356.csv",
+    "method": "qmm_mpc",
+    "samples": 325,
+    "duration_s": 15.621796999999999,
+    "success": 0,
+    "final_max_point_error_px": 25.138817119800404,
+    "final_error_norm_px": 48.055447511045415,
+    "time_to_convergence_s": NaN,
+    "error_auc_px_s": 815.2301775616271,
+    "control_effort": 0.04194242544388662,
+    "linear_effort": 0.04063629102069273,
+    "angular_effort": 0.001306134423193908,
+    "peak_linear_velocity": 0.09079956709698567,
+    "peak_angular_velocity": 0.04237835003866951,
+    "saturation_percent": 100.0,
+    "min_visibility_margin_px": 186.889008,
+    "mean_solve_time_ms": 45.786018390769236,
+    "max_solve_time_ms": 126.488447,
+    "solver_failure_count": 0,
+    "lyapunov_decrease_percent": 48.30769230769231
+  }
+]

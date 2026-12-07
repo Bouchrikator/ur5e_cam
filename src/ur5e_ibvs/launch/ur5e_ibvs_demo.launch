@@ -1,9 +1,19 @@
 <launch>
-  <!-- IBVS-related args -->
-  <arg name="image_topic"   default="/myur5e/wrist_camera/wrist_image_raw" />
+  <!-- Camera mode: "wrist" (default eye-in-hand D435) or "workspace" (fixed oblique camera) -->
+  <arg name="camera_mode" default="wrist" />
+  
+  <!-- IBVS-related args — image topic switches based on camera_mode -->
+  <arg name="image_topic"   default="$(eval '/myur5e/wrist_camera/wrist_image_raw' if arg('camera_mode') == 'wrist' else '/myur5e/workspace_camera/workspace_image_raw')" />
   <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
-  <!-- Use optical frame for ViSP velocities (Z forward toward scene) -->
-  <arg name="command_frame" default="d435_color_optical_frame" />
+  <!-- Command frame: wrist mode uses D435 optical frame, workspace mode uses workspace optical frame -->
+  <arg name="command_frame" default="$(eval 'd435_color_optical_frame' if arg('camera_mode') == 'wrist' else 'workspace_camera_optical_frame')" />
+  
+  <!-- IBVS gain (for comparison experiments) -->
+  <arg name="lambda" default="0.5" />
+  
+  <!-- Lyapunov logging -->
+  <arg name="lyapunov_logging" default="true" />
+  <arg name="lyapunov_file" default="/home/boucherikator/ur5e_cam/lyapunov_data.csv" />
 
   <!-- Bridge args -->
   <arg name="start_twist_bridge" default="true" />
@@ -59,10 +69,14 @@
     <param name="cam_v0" value="240.5" />
 
     <!-- IBVS parameters (tutorial style) -->
-    <param name="lambda"  value="0.5" />           <!-- IBVS gain (like tutorial) -->
+    <param name="lambda"  value="$(arg lambda)" />           <!-- IBVS gain (like tutorial) -->
     <param name="cube_size" value="0.05" />        <!-- 5cm cube -->
     <param name="desired_Z" value="0.4" />         <!-- Desired distance to target -->
     <param name="interaction_type" value="0" />    <!-- 0=CURRENT, 1=DESIRED, 2=MEAN -->
+    
+    <!-- Lyapunov logging parameters -->
+    <param name="lyapunov_logging" value="$(arg lyapunov_logging)" />
+    <param name="lyapunov_file" value="$(arg lyapunov_file)" />
     
     <!-- Velocity limits -->
     <param name="max_linear_vel" value="0.1" />

@@ -1,0 +1,24 @@
+[
+  {
+    "csv": "/home/boucherikator/ur5e_cam/recorder_ts_lmi_d_20260602_145912.csv",
+    "method": "ts_lmi_d",
+    "samples": 1276,
+    "duration_s": 42.525548,
+    "success": 0,
+    "final_max_point_error_px": 5.785820642188272,
+    "final_error_norm_px": 8.724249782919028,
+    "time_to_convergence_s": NaN,
+    "error_auc_px_s": 812.6114845935028,
+    "control_effort": 0.3497524522525654,
+    "linear_effort": 0.3017231518806269,
+    "angular_effort": 0.04802930037193854,
+    "peak_linear_velocity": 0.41505687609410835,
+    "peak_angular_velocity": 0.138695,
+    "saturation_percent": 0.23510971786833856,
+    "min_visibility_margin_px": 143.885376,
+    "mean_solve_time_ms": 0.0,
+    "max_solve_time_ms": 0.0,
+    "solver_failure_count": 0,
+    "lyapunov_decrease_percent": 71.63009404388714
+  }
+]

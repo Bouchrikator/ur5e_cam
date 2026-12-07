@@ -1,0 +1,1 @@
+t,mode,converged,err_norm,V,x_norm,dV,Z_used,Z_desired,v_x,v_y,v_z,w_x,w_y,w_z,u0,v0,u1,v1,u2,v2,u3,v3,u0_des,v0_des,u1_des,v1_des,u2_des,v2_des,u3_des,v3_des,ee_x,ee_y,ee_z,ee_qx,ee_qy,ee_qz,ee_qw,q0,q1,q2,q3,q4,q5,qd0,qd1,qd2,qd3,qd4,qd5,h_far,h_close,solver_time_ms,solver_feasible

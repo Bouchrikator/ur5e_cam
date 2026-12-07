@@ -1,0 +1,57 @@
+\babel@toc {french}{}
+\contentsline {section}{\numberline {1}Introduction}{3}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Paramètres du Système}{3}{subsection.1.1}%
+\contentsline {section}{\numberline {2}Matrice d'Interaction et Erreur Réduite de Chaumette}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Matrice d'Interaction pour un Point}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Caractéristiques Visuelles Désirées $\mathbf {s}^*$}{3}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Matrice d'Interaction Empilée $\mathbf {L}_e \in \mathbb {R}^{8 \times 6}$ (Erreur 8D)}{4}{subsection.2.3}%
+\contentsline {subsubsection}{\numberline {2.3.1}Forme Analytique de la Pseudo-Inverse Approximée $\setbox \z@ \hbox {\mathsurround \z@ $\textstyle \mathbf {L}$}\mathaccent "0362{\mathbf {L}}_e^+$}{4}{subsubsection.2.3.1}%
+\contentsline {subsubsection}{\numberline {2.3.2}Valeur numérique de $\mathbf {L}_e(\mathbf {s}^*, Z_0)$}{5}{subsubsection.2.3.2}%
+\contentsline {subsubsection}{\numberline {2.3.3}Valeur numérique de $\mathbf {L}_e(\mathbf {s}^*, Z_{min})$ — Sommet proche}{5}{subsubsection.2.3.3}%
+\contentsline {subsubsection}{\numberline {2.3.4}Valeur numérique de $\mathbf {L}_e(\mathbf {s}^*, Z_{max})$ — Sommet loin}{6}{subsubsection.2.3.4}%
+\contentsline {subsection}{\numberline {2.4}Pseudo-Inverse Approximée $\setbox \z@ \hbox {\mathsurround \z@ $\textstyle \mathbf {L}$}\mathaccent "0362{\mathbf {L}}_e^+$ — Valeur Numérique}{6}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}L'Erreur Réduite $\mathbf {e}_r \in \mathbb {R}^6$}{6}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}Dynamique de l'Erreur Réduite}{7}{subsection.2.6}%
+\contentsline {subsection}{\numberline {2.7}Matrice d'Interaction du Système 6D : $\mathbf {B}(Z) \in \mathbb {R}^{6 \times 6}$}{7}{subsection.2.7}%
+\contentsline {subsubsection}{\numberline {2.7.1}Récapitulatif des trois matrices d'interaction}{7}{subsubsection.2.7.1}%
+\contentsline {subsubsection}{\numberline {2.7.2}Forme Analytique de $\mathbf {B}(Z)$}{7}{subsubsection.2.7.2}%
+\contentsline {subsubsection}{\numberline {2.7.3}Valeurs Numériques de $\mathbf {B}(Z)$}{8}{subsubsection.2.7.3}%
+\contentsline {section}{\numberline {3}Modèle Flou Takagi-Sugeno}{8}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Variable Prémisse et Nonlinéarité Sectorielle}{8}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Fonctions d'Appartenance}{8}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Matrices Sommets $\mathbf {B}_1$ et $\mathbf {B}_2$}{9}{subsection.3.3}%
+\contentsline {section}{\numberline {4}Formulation Temps Continu}{9}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Dynamique en Boucle Ouverte}{9}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Loi de Commande PDC}{10}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Dynamique en Boucle Fermée}{10}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Conditions LMI de Stabilité (Temps Continu)}{10}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}Gains Continus Calculés par LMI}{10}{subsection.4.5}%
+\contentsline {subsection}{\numberline {4.6}Vérification des Conditions LMI (Temps Continu)}{11}{subsection.4.6}%
+\contentsline {subsection}{\numberline {4.7}Valeurs Propres en Boucle Fermée (Temps Continu)}{11}{subsection.4.7}%
+\contentsline {section}{\numberline {5}Formulation Temps Discret}{11}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Motivation}{11}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Dynamique en Boucle Ouverte (Discrétisation d'Euler)}{11}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Loi de Commande PDC Discrète}{12}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Dynamique en Boucle Fermée Discrète}{12}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Conditions LMI de Stabilité (Temps Discret)}{12}{subsection.5.5}%
+\contentsline {subsection}{\numberline {5.6}Formulation par Complément de Schur}{13}{subsection.5.6}%
+\contentsline {subsection}{\numberline {5.7}Gains Discrets Calculés par LMI}{13}{subsection.5.7}%
+\contentsline {subsection}{\numberline {5.8}Vérification des Conditions LMI (Temps Discret)}{13}{subsection.5.8}%
+\contentsline {subsection}{\numberline {5.9}Valeurs Propres en Boucle Fermée (Temps Discret)}{14}{subsection.5.9}%
+\contentsline {section}{\numberline {6}Comparaison Détaillée : Continu vs Discret}{14}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Tableau Comparatif}{14}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Lien entre Valeurs Propres}{14}{subsection.6.2}%
+\contentsline {section}{\numberline {7}Résolution Numérique des LMI}{15}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Solveur Continu}{15}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Solveur Discret}{15}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Outils Utilisés}{15}{subsection.7.3}%
+\contentsline {section}{\numberline {8}Résumé des Matrices Numériques}{15}{section.8}%
+\contentsline {subsection}{\numberline {8.1}Matrice d'Interaction Estimée $\setbox \z@ \hbox {\mathsurround \z@ $\textstyle \mathbf {L}$}\mathaccent "0362{\mathbf {L}}_e \in \mathbb {R}^{8 \times 6}$}{15}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}Pseudo-Inverse $\setbox \z@ \hbox {\mathsurround \z@ $\textstyle \mathbf {L}$}\mathaccent "0362{\mathbf {L}}_e^+ \in \mathbb {R}^{6 \times 8}$}{15}{subsection.8.2}%
+\contentsline {subsection}{\numberline {8.3}Matrices Sommets $\mathbf {B}_1$, $\mathbf {B}_2 \in \mathbb {R}^{6 \times 6}$}{16}{subsection.8.3}%
+\contentsline {subsection}{\numberline {8.4}Tableau Récapitulatif des Gains}{16}{subsection.8.4}%
+\contentsline {section}{\numberline {9}Résumé des Symboles Mathématiques}{16}{section.9}%
+\contentsline {section}{\numberline {10}Résultats Expérimentaux en Simulation Gazebo}{17}{section.10}%
+\contentsline {subsection}{\numberline {10.1}Résultats du Contrôleur Continu}{17}{subsection.10.1}%
+\contentsline {subsection}{\numberline {10.2}Résultats du Contrôleur Discret}{17}{subsection.10.2}%
+\contentsline {section}{\numberline {11}Références}{18}{section.11}%

@@ -1,0 +1,56 @@
+\BOOKMARK [1][-]{section.1}{Introduction}{}% 1
+\BOOKMARK [2][-]{subsection.1.1}{Param\350tres du Syst\350me}{section.1}% 2
+\BOOKMARK [1][-]{section.2}{Matrice d'Interaction et Erreur R\351duite de Chaumette}{}% 3
+\BOOKMARK [2][-]{subsection.2.1}{Matrice d'Interaction pour un Point}{section.2}% 4
+\BOOKMARK [2][-]{subsection.2.2}{Caract\351ristiques Visuelles D\351sir\351es s*}{section.2}% 5
+\BOOKMARK [2][-]{subsection.2.3}{Matrice d'Interaction Empil\351e Le R8 6 \(Erreur 8D\)}{section.2}% 6
+\BOOKMARK [3][-]{subsubsection.2.3.1}{Forme Analytique de la Pseudo-Inverse Approxim\351e L"0362Le+}{subsection.2.3}% 7
+\BOOKMARK [3][-]{subsubsection.2.3.2}{Valeur num\351rique de Le\(s*, Z0\)}{subsection.2.3}% 8
+\BOOKMARK [3][-]{subsubsection.2.3.3}{Valeur num\351rique de Le\(s*, Zmin\) \204 Sommet proche}{subsection.2.3}% 9
+\BOOKMARK [3][-]{subsubsection.2.3.4}{Valeur num\351rique de Le\(s*, Zmax\) \204 Sommet loin}{subsection.2.3}% 10
+\BOOKMARK [2][-]{subsection.2.4}{Pseudo-Inverse Approxim\351e L"0362Le+ \204 Valeur Num\351rique}{section.2}% 11
+\BOOKMARK [2][-]{subsection.2.5}{L'Erreur R\351duite er R6}{section.2}% 12
+\BOOKMARK [2][-]{subsection.2.6}{Dynamique de l'Erreur R\351duite}{section.2}% 13
+\BOOKMARK [2][-]{subsection.2.7}{Matrice d'Interaction du Syst\350me 6D : B\(Z\) R6 6}{section.2}% 14
+\BOOKMARK [3][-]{subsubsection.2.7.1}{R\351capitulatif des trois matrices d'interaction}{subsection.2.7}% 15
+\BOOKMARK [3][-]{subsubsection.2.7.2}{Forme Analytique de B\(Z\)}{subsection.2.7}% 16
+\BOOKMARK [3][-]{subsubsection.2.7.3}{Valeurs Num\351riques de B\(Z\)}{subsection.2.7}% 17
+\BOOKMARK [1][-]{section.3}{Mod\350le Flou Takagi-Sugeno}{}% 18
+\BOOKMARK [2][-]{subsection.3.1}{Variable Pr\351misse et Nonlin\351arit\351 Sectorielle}{section.3}% 19
+\BOOKMARK [2][-]{subsection.3.2}{Fonctions d'Appartenance}{section.3}% 20
+\BOOKMARK [2][-]{subsection.3.3}{Matrices Sommets B1 et B2}{section.3}% 21
+\BOOKMARK [1][-]{section.4}{Formulation Temps Continu}{}% 22
+\BOOKMARK [2][-]{subsection.4.1}{Dynamique en Boucle Ouverte}{section.4}% 23
+\BOOKMARK [2][-]{subsection.4.2}{Loi de Commande PDC}{section.4}% 24
+\BOOKMARK [2][-]{subsection.4.3}{Dynamique en Boucle Ferm\351e}{section.4}% 25
+\BOOKMARK [2][-]{subsection.4.4}{Conditions LMI de Stabilit\351 \(Temps Continu\)}{section.4}% 26
+\BOOKMARK [2][-]{subsection.4.5}{Gains Continus Calcul\351s par LMI}{section.4}% 27
+\BOOKMARK [2][-]{subsection.4.6}{V\351rification des Conditions LMI \(Temps Continu\)}{section.4}% 28
+\BOOKMARK [2][-]{subsection.4.7}{Valeurs Propres en Boucle Ferm\351e \(Temps Continu\)}{section.4}% 29
+\BOOKMARK [1][-]{section.5}{Formulation Temps Discret}{}% 30
+\BOOKMARK [2][-]{subsection.5.1}{Motivation}{section.5}% 31
+\BOOKMARK [2][-]{subsection.5.2}{Dynamique en Boucle Ouverte \(Discr\351tisation d'Euler\)}{section.5}% 32
+\BOOKMARK [2][-]{subsection.5.3}{Loi de Commande PDC Discr\350te}{section.5}% 33
+\BOOKMARK [2][-]{subsection.5.4}{Dynamique en Boucle Ferm\351e Discr\350te}{section.5}% 34
+\BOOKMARK [2][-]{subsection.5.5}{Conditions LMI de Stabilit\351 \(Temps Discret\)}{section.5}% 35
+\BOOKMARK [2][-]{subsection.5.6}{Formulation par Compl\351ment de Schur}{section.5}% 36
+\BOOKMARK [2][-]{subsection.5.7}{Gains Discrets Calcul\351s par LMI}{section.5}% 37
+\BOOKMARK [2][-]{subsection.5.8}{V\351rification des Conditions LMI \(Temps Discret\)}{section.5}% 38
+\BOOKMARK [2][-]{subsection.5.9}{Valeurs Propres en Boucle Ferm\351e \(Temps Discret\)}{section.5}% 39
+\BOOKMARK [1][-]{section.6}{Comparaison D\351taill\351e : Continu vs Discret}{}% 40
+\BOOKMARK [2][-]{subsection.6.1}{Tableau Comparatif}{section.6}% 41
+\BOOKMARK [2][-]{subsection.6.2}{Lien entre Valeurs Propres}{section.6}% 42
+\BOOKMARK [1][-]{section.7}{R\351solution Num\351rique des LMI}{}% 43
+\BOOKMARK [2][-]{subsection.7.1}{Solveur Continu}{section.7}% 44
+\BOOKMARK [2][-]{subsection.7.2}{Solveur Discret}{section.7}% 45
+\BOOKMARK [2][-]{subsection.7.3}{Outils Utilis\351s}{section.7}% 46
+\BOOKMARK [1][-]{section.8}{R\351sum\351 des Matrices Num\351riques}{}% 47
+\BOOKMARK [2][-]{subsection.8.1}{Matrice d'Interaction Estim\351e L"0362Le R8 6}{section.8}% 48
+\BOOKMARK [2][-]{subsection.8.2}{Pseudo-Inverse L"0362Le+ R6 8}{section.8}% 49
+\BOOKMARK [2][-]{subsection.8.3}{Matrices Sommets B1, B2 R6 6}{section.8}% 50
+\BOOKMARK [2][-]{subsection.8.4}{Tableau R\351capitulatif des Gains}{section.8}% 51
+\BOOKMARK [1][-]{section.9}{R\351sum\351 des Symboles Math\351matiques}{}% 52
+\BOOKMARK [1][-]{section.10}{R\351sultats Exp\351rimentaux en Simulation Gazebo}{}% 53
+\BOOKMARK [2][-]{subsection.10.1}{R\351sultats du Contr\364leur Continu}{section.10}% 54
+\BOOKMARK [2][-]{subsection.10.2}{R\351sultats du Contr\364leur Discret}{section.10}% 55
+\BOOKMARK [1][-]{section.11}{R\351f\351rences}{}% 56

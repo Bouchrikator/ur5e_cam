@@ -1,0 +1,4 @@
+docker_ws/build/*
+docker_ws/install/*
+docker_ws/log/*
+**/.vscode/

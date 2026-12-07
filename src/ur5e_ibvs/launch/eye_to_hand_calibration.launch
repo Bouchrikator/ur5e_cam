@@ -1,0 +1,44 @@
+<launch>
+  <!-- ============================================================
+       Eye-to-hand calibration launch file
+       - Starts apriltag_ros continuous detection on RealSense color image
+       - Starts visp_hand2eye_calibration calibrator node
+       - Starts the capture/calibration Python script
+       ============================================================ -->
+
+  <!-- AprilTag size (outer black edge, meters) - adjust to your tag -->
+  <arg name="tag_size"    default="0.05"/>
+  <arg name="tag_id"      default="0"/>
+
+  <!-- Camera topics from RealSense -->
+  <arg name="camera_name" default="/camera/color"/>
+  <arg name="image_topic" default="image_raw"/>
+
+  <!-- TF frames -->
+  <arg name="base_frame"  default="base_link"/>
+  <arg name="ee_frame"    default="tool0"/>
+
+  <!-- ======== AprilTag continuous detector ======== -->
+  <node pkg="apriltag_ros" type="apriltag_ros_continuous_node"
+        name="apriltag_calibration" output="screen" clear_params="true">
+    <rosparam command="load" file="$(find ur5e_ibvs)/config/apriltag_calibration_settings.yaml"/>
+    <rosparam command="load" file="$(find ur5e_ibvs)/config/apriltag_calibration_tags.yaml"/>
+    <remap from="image_rect"  to="$(arg camera_name)/$(arg image_topic)"/>
+    <remap from="camera_info" to="$(arg camera_name)/camera_info"/>
+    <param name="publish_tag_detections_image" value="true"/>
+  </node>
+
+  <!-- ======== ViSP hand2eye calibration server ======== -->
+  <node pkg="visp_hand2eye_calibration"
+        type="visp_hand2eye_calibration_calibrator"
+        name="hand2eye_calibrator" output="screen"/>
+
+  <!-- ======== Capture / calibration script ======== -->
+  <node pkg="ur5e_ibvs" type="eye_to_hand_calibration.py"
+        name="eye_to_hand_calibration" output="screen">
+    <param name="base_frame"  value="$(arg base_frame)"/>
+    <param name="ee_frame"    value="$(arg ee_frame)"/>
+    <param name="tag_id"      value="$(arg tag_id)"/>
+  </node>
+
+</launch>

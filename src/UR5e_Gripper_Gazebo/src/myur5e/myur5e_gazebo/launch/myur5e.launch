@@ -6,6 +6,8 @@
   <arg name="use_sim_time" default="true"/>
   <arg name="headless" default="true"/>
   <arg name="debug" default="false"/>
+  <!-- Camera mode: "wrist" (default eye-in-hand D435) or "workspace" (fixed oblique camera) -->
+  <arg name="camera_mode" default="wrist" />
   
   <!-- startup simulated world -->
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
@@ -20,7 +22,7 @@
   <env name="ROSCONSOLE_CONFIG_FILE" value="$(find myur5e_description)/cfg/custom_rosconsole.conf"/>
 
   <!-- send robot urdf to param server -->
-  <param name="robot_description" command="$(find xacro)/xacro --inorder '$(find myur5e_description)/urdf/myur5e_robot.urdf.xacro'" />
+  <param name="robot_description" command="$(find xacro)/xacro --inorder '$(find myur5e_description)/urdf/myur5e_robot.urdf.xacro' camera_mode:=$(arg camera_mode)" />
   <!-- push robot_description to factory and spawn robot in gazebo -->
   <node name="spawn_gazebo_model" pkg="gazebo_ros" type="spawn_model" args="-urdf -param robot_description -model robot" respawn="false" output="screen" />
 

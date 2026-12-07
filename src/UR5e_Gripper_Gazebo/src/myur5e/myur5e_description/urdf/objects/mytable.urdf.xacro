@@ -35,6 +35,11 @@
   <gazebo reference="mytable">
     <material>Gazebo/DarkGrey</material>
     <static>True</static>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+    <kp>10000000.0</kp>
+    <kd>1000.0</kd>
+    <maxContacts>50</maxContacts>
   </gazebo> 
 
 </robot>

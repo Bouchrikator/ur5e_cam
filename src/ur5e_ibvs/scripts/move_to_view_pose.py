@@ -39,19 +39,21 @@ def move_to_view_pose():
     view_pose = [
         0.0,      # shoulder_pan: centered (can rotate left/right)
         -1.8,     # shoulder_lift: more tilted (closer to -90 deg, better workspace)
-        1.8,      # elbow: bent more (avoids stretched singularity)
+        2.0,      # elbow: bent more (avoids stretched singularity)
         -1.57,    # wrist_1: pointing down (-90 deg)
         -1.57,    # wrist_2: camera facing down  
-        3.14      # wrist_3: neutral rotation
+        0.0      # wrist_3: neutral rotation
     ]
     
     # Alternative poses for different scenarios
     poses = {
-        'default': [0.0, -1.8, 1.8, -1.57, -1.57, 0.0],  # Good general pose
+        'default': [0.0, -1.4, 1.4, -1.57, -1.57, 0.0],  # Good general pose
         'high': [0.0, -1.4, 1.4, -1.57, -1.57, 3.14],     # Higher up, see more area
         'low': [0.0, -2.0, 2.2, -1.8, -1.57, 3.14],       # Lower, closer to table
         'left': [-0.5, -1.8, 1.8, -1.57, -1.57, 3.14],    # Shifted left
         'right': [0.5, -1.8, 1.8, -1.57, -1.57, 3.14],    # Shifted right
+        # Flat cable manipulation: gripper near table, cable lays flat on surface
+        'table': [0.0, -0.45, 1.85, -3.0, -1.57, 0.0],
     }
     
     # Check if a pose name was provided as argument

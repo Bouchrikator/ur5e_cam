@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+  Standalone cable model.
+  Green sphere fixed on the table edge, cable hangs from it.
+  Spawned as its own Gazebo model, separate from the robot.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="cable">
+
+  <xacro:include filename="$(find ur5e_ibvs)/urdf/cable_model.urdf.xacro"/>
+
+  <link name="world"/>
+
+  <xacro:cable_attached parent="world">
+    <!-- Table centre X=0.7, near edge X=0.1, surface Z=0.725.
+         rpy pi,0,0 flips cable so it grows upward then droops under gravity. -->
+    <origin xyz="0.7 0.0 0.725" rpy="${pi} 0 0"/>
+  </xacro:cable_attached>
+
+</robot>

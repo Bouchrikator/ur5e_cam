@@ -7,6 +7,7 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   sensor_msgs
   geometry_msgs
+  std_msgs
   std_srvs
   image_transport
   cv_bridge
@@ -14,17 +15,30 @@ find_package(catkin REQUIRED COMPONENTS
   apriltag_ros
   tf2_ros
   tf2_geometry_msgs
+  message_generation
 )
 
 find_package(OpenCV REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(VISP REQUIRED COMPONENTS visp_core visp_imgproc visp_visual_features visp_vs)
 
+# Service generation for QMM-MPC solver interface
+add_service_files(
+  FILES
+  SolveMPC.srv
+)
+
+generate_messages(
+  DEPENDENCIES
+  std_msgs
+)
+
 catkin_package(
   CATKIN_DEPENDS
     roscpp
     sensor_msgs
     geometry_msgs
+    std_msgs
     std_srvs
     image_transport
     cv_bridge
@@ -32,9 +46,11 @@ catkin_package(
     apriltag_ros
     tf2_ros
     tf2_geometry_msgs
+    message_runtime
 )
 
 include_directories(
+  include
   ${catkin_INCLUDE_DIRS}
   ${OpenCV_INCLUDE_DIRS}
   ${EIGEN3_INCLUDE_DIRS}
@@ -141,4 +157,84 @@ target_link_libraries(ur5e_ts_ibvs_node
   ${catkin_LIBRARIES}
   ${OpenCV_LIBRARIES}
   ${VISP_LIBRARIES}
+)
+
+# TS-PDC IBVS node with LMI-Synthesized Controller Gains
+# TRUE Takagi-Sugeno PDC with stability proof (all 3 LMIs satisfied)
+add_executable(ur5e_ts_pdc_node src/ur5e_ts_pdc_node.cpp)
+
+target_link_libraries(ur5e_ts_pdc_node
+  ${catkin_LIBRARIES}
+  ${OpenCV_LIBRARIES}
+  ${VISP_LIBRARIES}
+)
+
+# TS-IBVS DISCRETE node with Discrete-Time Model Builder
+# Implements forward Euler discretization for MPC/LMI integration
+# State-space: x(k+1) = A*x(k) + B(k)*u(k) where A=I, B(k)=T_s*L(k)
+add_executable(ur5e_ts_ibvs_discrete_node src/ur5e_ts_ibvs_discrete_node.cpp)
+
+target_link_libraries(ur5e_ts_ibvs_discrete_node
+  ${catkin_LIBRARIES}
+  ${OpenCV_LIBRARIES}
+  ${VISP_LIBRARIES}
+  ${EIGEN3_LIBRARIES}
+)
+
+# TS-PDC-LMI IBVS node with LMI-Designed Gains (Chaumette Reduced Error)
+# Uses Chaumette's reduced error x = L_hat^+ @ e ∈ R^6 for provable stability
+# Three LMI conditions guarantee quadratic Lyapunov stability
+add_executable(ur5e_ts_ibvs_lmi_node src/ur5e_ts_ibvs_lmi_node.cpp)
+
+target_link_libraries(ur5e_ts_ibvs_lmi_node
+  ${catkin_LIBRARIES}
+  ${OpenCV_LIBRARIES}
+  ${VISP_LIBRARIES}
+  ${EIGEN3_LIBRARIES}
+)
+
+# TS-PDC-LMI IBVS node DISCRETE-TIME (Tanaka & Wang discrete formulation)
+# Discrete model: x(k+1) = x(k) + Ts*B(Z)*u(k), stability via |λ| < 1
+# Discrete LMI conditions: G_ii^T P G_ii - P < 0
+add_executable(ur5e_ts_ibvs_lmi_discrete_node src/ur5e_ts_ibvs_lmi_discrete_node.cpp)
+
+target_link_libraries(ur5e_ts_ibvs_lmi_discrete_node
+  ${catkin_LIBRARIES}
+  ${OpenCV_LIBRARIES}
+  ${VISP_LIBRARIES}
+  ${EIGEN3_LIBRARIES}
+)
+
+# TS-PDC-LMI IBVS node DISCRETE-TIME - EYE-TO-HAND (Scene Camera)
+# Chaumette 2007 eq.[6.9]: ds = -Ls * cVe * ve (sign flip from eye-in-hand)
+# Fixed overview camera observing robot+target, commands sent as v_e
+add_executable(ur5e_ts_ibvs_lmi_discrete_eth_node src/ur5e_ts_ibvs_lmi_discrete_eth_node.cpp)
+
+target_link_libraries(ur5e_ts_ibvs_lmi_discrete_eth_node
+  ${catkin_LIBRARIES}
+  ${OpenCV_LIBRARIES}
+  ${VISP_LIBRARIES}
+  ${EIGEN3_LIBRARIES}
+)
+
+# Quasi-Min-Max MPC IBVS node (Wang 2014)
+# Per-point 2D pixel errors, online LMI optimization via Python CVXPY service
+# TP Model Transformation vertex matrices from offline HOSVD + NO TP model
+add_executable(ur5e_qmm_ibvs_mpc_node src/ur5e_qmm_ibvs_mpc_node.cpp)
+
+add_dependencies(ur5e_qmm_ibvs_mpc_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+
+target_link_libraries(ur5e_qmm_ibvs_mpc_node
+  ${catkin_LIBRARIES}
+  ${OpenCV_LIBRARIES}
+  ${VISP_LIBRARIES}
+  ${EIGEN3_LIBRARIES}
+)
+
+# Install Python scripts
+catkin_install_python(PROGRAMS
+  scripts/qmm_mpc_solver_node.py
+  scripts/tp_model_build.py
+  scripts/collect_calibration_data.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )

@@ -36,3 +36,6 @@ Thumbs.db
 *.o
 *.so
 *.a
+
+.obsedian-vault/.obsidian/workspace.json
+.obsedian-vault/.obsidian/workspace-mobile.json

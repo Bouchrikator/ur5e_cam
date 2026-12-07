@@ -6,6 +6,8 @@
   <arg name="use_sim_time" default="true"/>
   <arg name="headless" default="false"/>
   <arg name="debug" default="false"/>
+  <!-- Camera mode: "wrist" (default eye-in-hand D435) or "workspace" (fixed oblique camera) -->
+  <arg name="camera_mode" default="wrist" />
   
   <!-- startup simulated world -->
   <include file="$(find gazebo_ros)/launch/empty_world.launch">
@@ -19,6 +21,7 @@
   <!-- send robot urdf to param server -->
   <include file="$(find myur5e_gazebo)/launch/myur5e_upload.launch">
     <arg name="limited" value="$(arg limited)"/>
+    <arg name="camera_mode" value="$(arg camera_mode)"/>
   </include>
 
   <!-- push robot_description to factory and spawn robot in gazebo -->

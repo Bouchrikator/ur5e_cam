@@ -1,0 +1,380 @@
+<?xml version="1.0"?>
+<!--
+  Flexible cable model for Gazebo simulation.
+  Adapted from https://github.com/jmz3/Gazebo_cable
+
+  The cable is modeled as a chain of small sphere+cylinder segments
+  connected by revolute joints (2 DOF per segment, approximating a
+  ball joint). Attach to a parent link (e.g. gripper) via the
+  cable_attached macro.
+
+  Usage in a robot xacro:
+    <xacro:include filename="$(find ur5e_ibvs)/urdf/cable_model.urdf.xacro"/>
+    <xacro:cable_attached parent="gripper_base_link">
+      <origin xyz="0.12 0 0" rpy="0 ${-pi/2} 0"/>
+    </xacro:cable_attached>
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ============ Cable segment macro ============ -->
+  <xacro:macro name="cable_segment" params="seg_name seg_parent
+               seg_sphere_radius seg_cylinder_radius seg_cylinder_length
+               seg_damping seg_friction">
+
+    <!-- Sphere joint node (revolute around Y) -->
+    <link name="${seg_name}_sphere">
+      <visual>
+        <geometry>
+          <sphere radius="${seg_sphere_radius}"/>
+        </geometry>
+        <material name="cable_gray">
+          <color rgba="0.5 0.5 0.5 1"/>
+        </material>
+      </visual>
+      <collision>
+        <geometry>
+          <sphere radius="${seg_sphere_radius * 3}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="0.005"/>
+        <inertia ixx="0.0001" ixy="0" ixz="0"
+                 iyy="0.0001" iyz="0" izz="0.0001"/>
+      </inertial>
+    </link>
+
+    <joint name="${seg_parent}_to_${seg_name}_sphere" type="revolute">
+      <parent link="${seg_parent}"/>
+      <child  link="${seg_name}_sphere"/>
+      <origin xyz="0 0 ${-seg_cylinder_length - 2 * seg_sphere_radius}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-3.14" upper="3.14" effort="10" velocity="3"/>
+      <dynamics damping="${seg_damping}" friction="${seg_friction}"/>
+    </joint>
+
+    <!-- Cylinder link (revolute around X) -->
+    <link name="${seg_name}_cyl">
+      <visual>
+        <geometry>
+          <cylinder length="${seg_cylinder_length}" radius="${seg_cylinder_radius}"/>
+        </geometry>
+        <origin xyz="0 0 ${-seg_cylinder_length/2 - seg_sphere_radius}" rpy="0 0 0"/>
+        <material name="cable_blue">
+          <color rgba="0 0.2 0.8 1"/>
+        </material>
+      </visual>
+      <collision>
+        <geometry>
+          <cylinder length="${seg_cylinder_length}" radius="${seg_cylinder_radius * 3}"/>
+        </geometry>
+        <origin xyz="0 0 ${-seg_cylinder_length/2 - seg_sphere_radius}" rpy="0 0 0"/>
+      </collision>
+      <inertial>
+        <mass value="0.01"/>
+        <inertia ixx="0.001" ixy="0" ixz="0"
+                 iyy="0.001" iyz="0" izz="0.001"/>
+        <origin xyz="0 0 ${-seg_cylinder_length/2 - seg_sphere_radius}" rpy="0 0 0"/>
+      </inertial>
+    </link>
+
+    <joint name="${seg_name}_sphere_to_cyl" type="revolute">
+      <parent link="${seg_name}_sphere"/>
+      <child  link="${seg_name}_cyl"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="-3.14" upper="3.14" effort="10" velocity="3"/>
+      <dynamics damping="${seg_damping}" friction="${seg_friction}"/>
+    </joint>
+
+    <!-- Gazebo physics: stiff contact so cable doesn't fall through surfaces -->
+    <gazebo reference="${seg_name}_sphere">
+      <material>Gazebo/Grey</material>
+      <selfCollide>false</selfCollide>
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+      <kp>10000000.0</kp>
+      <kd>1000.0</kd>
+      <minDepth>0.0005</minDepth>
+      <maxContacts>10</maxContacts>
+    </gazebo>
+    <gazebo reference="${seg_name}_cyl">
+      <material>Gazebo/Blue</material>
+      <selfCollide>false</selfCollide>
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+      <kp>10000000.0</kp>
+      <kd>1000.0</kd>
+      <minDepth>0.0005</minDepth>
+      <maxContacts>10</maxContacts>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- ============ Main cable macro ============ -->
+  <xacro:macro name="cable_attached" params="parent *origin">
+
+    <!-- Cable parameters -->
+    <xacro:property name="csph_r"   value="0.003"/>
+    <xacro:property name="ccyl_r"   value="0.003"/>
+    <xacro:property name="ccyl_len" value="0.01"/>
+    <xacro:property name="cdamp"    value="0.1"/>
+    <xacro:property name="cfric"    value="0.01"/>
+
+    <!-- Cable base (green sphere — fixed end on table) -->
+    <link name="cable_base_link">
+      <visual>
+        <geometry>
+          <sphere radius="${csph_r * 4}"/>
+        </geometry>
+        <material name="cable_green">
+          <color rgba="0.0 1.0 0.0 1"/>
+        </material>
+      </visual>
+      <collision>
+        <geometry>
+          <sphere radius="${csph_r * 2}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="0.01"/>
+        <inertia ixx="0.0001" ixy="0" ixz="0"
+                 iyy="0.0001" iyz="0" izz="0.0001"/>
+      </inertial>
+    </link>
+
+    <joint name="cable_attach_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child  link="cable_base_link"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+
+    <gazebo reference="cable_base_link">
+      <material>Gazebo/Green</material>
+      <selfCollide>false</selfCollide>
+    </gazebo>
+
+    <!-- ===== 60 cable segments (~0.96 m total) ===== -->
+    <xacro:cable_segment seg_name="cable_seg_1"  seg_parent="cable_base_link"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_2"  seg_parent="cable_seg_1_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_3"  seg_parent="cable_seg_2_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_4"  seg_parent="cable_seg_3_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_5"  seg_parent="cable_seg_4_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_6"  seg_parent="cable_seg_5_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_7"  seg_parent="cable_seg_6_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_8"  seg_parent="cable_seg_7_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_9"  seg_parent="cable_seg_8_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_10" seg_parent="cable_seg_9_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_11" seg_parent="cable_seg_10_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_12" seg_parent="cable_seg_11_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_13" seg_parent="cable_seg_12_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_14" seg_parent="cable_seg_13_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_15" seg_parent="cable_seg_14_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_16" seg_parent="cable_seg_15_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_17" seg_parent="cable_seg_16_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_18" seg_parent="cable_seg_17_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_19" seg_parent="cable_seg_18_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_20" seg_parent="cable_seg_19_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_21" seg_parent="cable_seg_20_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_22" seg_parent="cable_seg_21_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_23" seg_parent="cable_seg_22_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_24" seg_parent="cable_seg_23_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_25" seg_parent="cable_seg_24_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_26" seg_parent="cable_seg_25_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_27" seg_parent="cable_seg_26_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_28" seg_parent="cable_seg_27_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_29" seg_parent="cable_seg_28_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_30" seg_parent="cable_seg_29_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_31" seg_parent="cable_seg_30_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_32" seg_parent="cable_seg_31_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_33" seg_parent="cable_seg_32_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_34" seg_parent="cable_seg_33_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_35" seg_parent="cable_seg_34_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_36" seg_parent="cable_seg_35_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_37" seg_parent="cable_seg_36_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_38" seg_parent="cable_seg_37_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_39" seg_parent="cable_seg_38_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_40" seg_parent="cable_seg_39_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_41" seg_parent="cable_seg_40_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_42" seg_parent="cable_seg_41_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_43" seg_parent="cable_seg_42_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_44" seg_parent="cable_seg_43_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_45" seg_parent="cable_seg_44_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_46" seg_parent="cable_seg_45_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_47" seg_parent="cable_seg_46_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_48" seg_parent="cable_seg_47_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_49" seg_parent="cable_seg_48_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_50" seg_parent="cable_seg_49_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_51" seg_parent="cable_seg_50_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_52" seg_parent="cable_seg_51_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_53" seg_parent="cable_seg_52_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_54" seg_parent="cable_seg_53_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_55" seg_parent="cable_seg_54_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_56" seg_parent="cable_seg_55_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_57" seg_parent="cable_seg_56_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_58" seg_parent="cable_seg_57_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_59" seg_parent="cable_seg_58_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+    <xacro:cable_segment seg_name="cable_seg_60" seg_parent="cable_seg_59_cyl"
+      seg_sphere_radius="${csph_r}" seg_cylinder_radius="${ccyl_r}"
+      seg_cylinder_length="${ccyl_len}" seg_damping="${cdamp}" seg_friction="${cfric}"/>
+
+    <!-- Cable end (red sphere — free end) -->
+    <link name="cable_end_link">
+      <visual>
+        <geometry>
+          <sphere radius="${csph_r * 4}"/>
+        </geometry>
+        <material name="cable_red">
+          <color rgba="0.9 0.1 0.1 1"/>
+        </material>
+      </visual>
+      <collision>
+        <geometry>
+          <sphere radius="${csph_r * 3}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="0.02"/>
+        <inertia ixx="0.0001" ixy="0" ixz="0"
+                 iyy="0.0001" iyz="0" izz="0.0001"/>
+      </inertial>
+    </link>
+
+    <joint name="cable_end_joint" type="revolute">
+      <parent link="cable_seg_60_cyl"/>
+      <child  link="cable_end_link"/>
+      <origin xyz="0 0 ${-ccyl_len - 2 * csph_r}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="-3.14" upper="3.14" effort="10" velocity="3"/>
+      <dynamics damping="${cdamp}" friction="${cfric}"/>
+    </joint>
+
+    <gazebo reference="cable_end_link">
+      <material>Gazebo/Red</material>
+      <selfCollide>false</selfCollide>
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+      <kp>10000000.0</kp>
+      <kd>1000.0</kd>
+      <minDepth>0.0005</minDepth>
+      <maxContacts>10</maxContacts>
+    </gazebo>
+
+  </xacro:macro>
+</robot>

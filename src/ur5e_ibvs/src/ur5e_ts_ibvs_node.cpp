@@ -100,14 +100,16 @@ public:
 
     // === TS Fuzzy Parameters ===
     // Premise variable bounds (depth Z)
-    nh_.param<double>("Z_min", Z_min_, 0.2);   // Minimum expected depth
+    // NOTE: Z_max/Z_min ratio should be ≤ 2 for LMI stability conditions
+    nh_.param<double>("Z_min", Z_min_, 0.5);   // Minimum expected depth (ratio=2)
     nh_.param<double>("Z_max", Z_max_, 1.0);   // Maximum expected depth
     
     // Local gains for each rule (2-rule TS model)
     // Rule 1: Z close to Z_min (close to camera) → higher gain (faster)
     // Rule 2: Z close to Z_max (far from camera) → lower gain (safer)
-    nh_.param<double>("lambda_1", lambda_1_, 0.7);  // Gain when close
-    nh_.param<double>("lambda_2", lambda_2_, 0.3);  // Gain when far
+    // LMI-solved values: lambda1=0.7, lambda2=0.3
+    nh_.param<double>("lambda_1", lambda_1_, 0.7);  // Gain when close (LMI-solved)
+    nh_.param<double>("lambda_2", lambda_2_, 0.3);  // Gain when far (LMI-solved)
 
     // HSV thresholds for red detection
     nh_.param<int>("h_low1",  h_low1_,  0);
@@ -191,10 +193,16 @@ private:
   double max_angular_vel_;
   
   // === ViSP objects ===
-  vpServo task_;
+  vpServo task_;           // Main task (for error computation)
+  vpServo task_far_;       // TS vertex task at Z_max (DESIRED Le)
+  vpServo task_close_;     // TS vertex task at Z_min (DESIRED Le)
   vpPoint point_[4];
-  vpFeaturePoint p_[4];
-  vpFeaturePoint pd_[4];
+  vpFeaturePoint p_[4];           // Current features
+  vpFeaturePoint pd_[4];          // Desired features (main task)
+  vpFeaturePoint p_far_[4];       // Current features for far task
+  vpFeaturePoint pd_far_[4];      // Desired features at Z_max
+  vpFeaturePoint p_close_[4];     // Current features for close task  
+  vpFeaturePoint pd_close_[4];    // Desired features at Z_min
   vpHomogeneousMatrix cdMo_;
   
   // === Target parameters ===
@@ -250,36 +258,64 @@ private:
     // Desired camera pose: at desired_Z looking at object
     cdMo_.buildFrom(0, 0, desired_Z_, 0, 0, 0);
     
-    // Setup servo task (ViSP style)
+    // =========================================================
+    // Setup THREE servo tasks:
+    // 1) task_      - main task for error computation
+    // 2) task_far_  - TS vertex at Z_max with DESIRED Le (constant F_far)
+    // 3) task_close_- TS vertex at Z_min with DESIRED Le (constant F_close)
+    // =========================================================
+    
+    // Main task (for error)
     task_.setServo(vpServo::EYEINHAND_CAMERA);
+    task_.setInteractionMatrixType(vpServo::DESIRED);
+    task_.setLambda(0.5);
     
-    // A5) FORCE CURRENT INTERACTION MATRIX TYPE
-    task_.setInteractionMatrixType(vpServo::CURRENT);
+    // FAR vertex task (Z = Z_max) - DESIRED means Le is constant at (x*, y*, Z_max)
+    task_far_.setServo(vpServo::EYEINHAND_CAMERA);
+    task_far_.setInteractionMatrixType(vpServo::DESIRED);
+    task_far_.setLambda(lambda_2_);
     
-    // Initial lambda (will be overridden dynamically)
-    task_.setLambda(lambda_1_);
+    // CLOSE vertex task (Z = Z_min) - DESIRED means Le is constant at (x*, y*, Z_min)
+    task_close_.setServo(vpServo::EYEINHAND_CAMERA);
+    task_close_.setInteractionMatrixType(vpServo::DESIRED);
+    task_close_.setLambda(lambda_1_);
     
-    ROS_INFO("[TS-IBVS] Initializing servo task:");
+    ROS_INFO("[TS-IBVS] Initializing servo tasks:");
     
     for (unsigned int i = 0; i < 4; i++) {
-      // Track point at desired pose
+      // Track point at desired pose to get (x*, y*)
       point_[i].track(cdMo_);
+      double x_star = point_[i].get_x();
+      double y_star = point_[i].get_y();
       
-      // Build desired feature (like tutorial!)
+      // === Main task (Z = desired_Z) ===
       vpFeatureBuilder::create(pd_[i], point_[i]);
-      
-      // Initialize current = desired (will be updated)
+      pd_[i].set_Z(desired_Z_);
       vpFeatureBuilder::create(p_[i], point_[i]);
-      
-      // Add feature pair
       task_.addFeature(p_[i], pd_[i]);
       
-      ROS_INFO("  Point %d: (%.3f, %.3f, %.3f) -> x*=%.4f y*=%.4f Z*=%.3f", 
-               i, point_[i].get_oX(), point_[i].get_oY(), point_[i].get_oZ(),
-               pd_[i].get_x(), pd_[i].get_y(), pd_[i].get_Z());
+      // === FAR task (Z = Z_max) ===
+      // Desired features at (x*, y*, Z_max)
+      pd_far_[i].buildFrom(x_star, y_star, Z_max_);
+      // Current features (will be updated each frame)
+      p_far_[i].buildFrom(x_star, y_star, Z_max_);
+      task_far_.addFeature(p_far_[i], pd_far_[i]);
+      
+      // === CLOSE task (Z = Z_min) ===
+      // Desired features at (x*, y*, Z_min)
+      pd_close_[i].buildFrom(x_star, y_star, Z_min_);
+      // Current features (will be updated each frame)
+      p_close_[i].buildFrom(x_star, y_star, Z_min_);
+      task_close_.addFeature(p_close_[i], pd_close_[i]);
+      
+      ROS_INFO("  Point %d: x*=%.4f y*=%.4f | Z_far=%.2f Z_close=%.2f", 
+               i, x_star, y_star, Z_max_, Z_min_);
     }
     
-    ROS_INFO("[TS-IBVS] Servo task initialized with 4 features");
+    ROS_INFO("[TS-IBVS] Three servo tasks initialized:");
+    ROS_INFO("  - task_main:  Z=%.2f (for error)", desired_Z_);
+    ROS_INFO("  - task_far:   Z=%.2f (DESIRED Le, constant F_far)", Z_max_);
+    ROS_INFO("  - task_close: Z=%.2f (DESIRED Le, constant F_close)", Z_min_);
   }
 
   /**
@@ -580,24 +616,126 @@ private:
     current_h_close_ = h_close;
     
     // Step 2: FAR VERTEX CONTROL (Z = Z_max)
-    // Feature (x,y) already set above, just change Z to Z_max
-    for (unsigned int i = 0; i < 4; i++) {
-      p_[i].set_Z(Z_max_);
-    }
-    task_.setLambda(lambda_2_);
-    vpColVector v_far = task_.computeControlLaw();
+    // Use HARDCODED F_far matrix from LMI solution (6x8)
+    // F_far = Le+(x*, y*, Z_max) - CONSTANT for LMI stability
+    vpMatrix F_far(6, 8);
+    // Row 0 (vx)
+    F_far[0][0] = -0.2500; F_far[0][1] = +64.2500; F_far[0][2] = -0.2500; F_far[0][3] = -64.2500;
+    F_far[0][4] = -0.2500; F_far[0][5] = +64.2500; F_far[0][6] = -0.2500; F_far[0][7] = -64.2500;
+    // Row 1 (vy)
+    F_far[1][0] = +64.2500; F_far[1][1] = -0.2500; F_far[1][2] = -64.2500; F_far[1][3] = -0.2500;
+    F_far[1][4] = +64.2500; F_far[1][5] = -0.2500; F_far[1][6] = -64.2500; F_far[1][7] = -0.2500;
+    // Row 2 (vz) - scales as 1/Z
+    F_far[2][0] = -2.0000; F_far[2][1] = -2.0000; F_far[2][2] = +2.0000; F_far[2][3] = -2.0000;
+    F_far[2][4] = +2.0000; F_far[2][5] = +2.0000; F_far[2][6] = -2.0000; F_far[2][7] = +2.0000;
+    // Row 3 (wx)
+    F_far[3][0] = +64.0000; F_far[3][1] = +0.0000; F_far[3][2] = -64.0000; F_far[3][3] = +0.0000;
+    F_far[3][4] = +64.0000; F_far[3][5] = -0.0000; F_far[3][6] = -64.0000; F_far[3][7] = -0.0000;
+    // Row 4 (wy)
+    F_far[4][0] = +0.0000; F_far[4][1] = -64.0000; F_far[4][2] = -0.0000; F_far[4][3] = +64.0000;
+    F_far[4][4] = +0.0000; F_far[4][5] = -64.0000; F_far[4][6] = -0.0000; F_far[4][7] = +64.0000;
+    // Row 5 (wz)
+    F_far[5][0] = -2.0000; F_far[5][1] = +2.0000; F_far[5][2] = -2.0000; F_far[5][3] = -2.0000;
+    F_far[5][4] = +2.0000; F_far[5][5] = -2.0000; F_far[5][6] = +2.0000; F_far[5][7] = +2.0000;
+    
+    // Compute v_far = -lambda_2 * F_far * error
+    vpColVector v_far = -lambda_2_ * F_far * error;
     
     // Step 3: CLOSE VERTEX CONTROL (Z = Z_min)
-    // Set feature depths to Z_min and lambda to lambda_1
-    for (unsigned int i = 0; i < 4; i++) {
-      p_[i].set_Z(Z_min_);
-    }
-    task_.setLambda(lambda_1_);
-    vpColVector v_close = task_.computeControlLaw();
+    // Use HARDCODED F_close matrix from LMI solution (6x8)
+    // F_close = Le+(x*, y*, Z_min) - CONSTANT for LMI stability
+    vpMatrix F_close(6, 8);
+    // Row 0 (vx) - ×0.5
+    F_close[0][0] = -0.1250; F_close[0][1] = +32.1250; F_close[0][2] = -0.1250; F_close[0][3] = -32.1250;
+    F_close[0][4] = -0.1250; F_close[0][5] = +32.1250; F_close[0][6] = -0.1250; F_close[0][7] = -32.1250;
+    // Row 1 (vy) - ×0.5
+    F_close[1][0] = +32.1250; F_close[1][1] = -0.1250; F_close[1][2] = -32.1250; F_close[1][3] = -0.1250;
+    F_close[1][4] = +32.1250; F_close[1][5] = -0.1250; F_close[1][6] = -32.1250; F_close[1][7] = -0.1250;
+    // Row 2 (vz) - ×0.5
+    F_close[2][0] = -1.0000; F_close[2][1] = -1.0000; F_close[2][2] = +1.0000; F_close[2][3] = -1.0000;
+    F_close[2][4] = +1.0000; F_close[2][5] = +1.0000; F_close[2][6] = -1.0000; F_close[2][7] = +1.0000;
+    // Row 3 (wx) - same
+    F_close[3][0] = +64.0000; F_close[3][1] = +0.0000; F_close[3][2] = -64.0000; F_close[3][3] = -0.0000;
+    F_close[3][4] = +64.0000; F_close[3][5] = +0.0000; F_close[3][6] = -64.0000; F_close[3][7] = -0.0000;
+    // Row 4 (wy) - same
+    F_close[4][0] = +0.0000; F_close[4][1] = -64.0000; F_close[4][2] = -0.0000; F_close[4][3] = +64.0000;
+    F_close[4][4] = -0.0000; F_close[4][5] = -64.0000; F_close[4][6] = -0.0000; F_close[4][7] = +64.0000;
+    // Row 5 (wz) - same
+    F_close[5][0] = -2.0000; F_close[5][1] = +2.0000; F_close[5][2] = -2.0000; F_close[5][3] = -2.0000;
+    F_close[5][4] = +2.0000; F_close[5][5] = -2.0000; F_close[5][6] = +2.0000; F_close[5][7] = +2.0000;
+    
+    // Compute v_close = -lambda_1 * F_close * error
+    vpColVector v_close = -lambda_1_ * F_close * error;
     
     // Step 4: TS/PDC BLENDING
     // v = h_far * v_far + h_close * v_close
     vpColVector v = h_far * v_far + h_close * v_close;
+    
+    // Log v_far and v_close vectors
+    ROS_INFO_THROTTLE(1.0, "[TS-IBVS] v_far  (Z=%0.2f, λ=%0.2f): [%.4f, %.4f, %.4f, %.4f, %.4f, %.4f]",
+                      Z_max_, lambda_2_,
+                      v_far[0], v_far[1], v_far[2], v_far[3], v_far[4], v_far[5]);
+    ROS_INFO_THROTTLE(1.0, "[TS-IBVS] v_close(Z=%0.2f, λ=%0.2f): [%.4f, %.4f, %.4f, %.4f, %.4f, %.4f]",
+                      Z_min_, lambda_1_,
+                      v_close[0], v_close[1], v_close[2], v_close[3], v_close[4], v_close[5]);
+    ROS_INFO_THROTTLE(1.0, "[TS-IBVS] v_blend (h_far=%.2f, h_close=%.2f): [%.4f, %.4f, %.4f, %.4f, %.4f, %.4f]",
+                      h_far, h_close,
+                      v[0], v[1], v[2], v[3], v[4], v[5]);
+    
+    // Log F matrices (6x8 pseudo-inverse of interaction matrix) - use static counter for throttling
+    static int f_log_counter = 0;
+    if (++f_log_counter >= 60) {  // Log every ~2 seconds at 30Hz
+      f_log_counter = 0;
+      ROS_INFO("[TS-IBVS] F_far (Le+ at Z_max=%.2f) - 6x8 matrix:", Z_max_);
+      ROS_INFO("  Row0 (vx):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_far[0][0], F_far[0][1], F_far[0][2], F_far[0][3], F_far[0][4], F_far[0][5], F_far[0][6], F_far[0][7]);
+      ROS_INFO("  Row1 (vy):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_far[1][0], F_far[1][1], F_far[1][2], F_far[1][3], F_far[1][4], F_far[1][5], F_far[1][6], F_far[1][7]);
+      ROS_INFO("  Row2 (vz):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_far[2][0], F_far[2][1], F_far[2][2], F_far[2][3], F_far[2][4], F_far[2][5], F_far[2][6], F_far[2][7]);
+      ROS_INFO("  Row3 (wx):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_far[3][0], F_far[3][1], F_far[3][2], F_far[3][3], F_far[3][4], F_far[3][5], F_far[3][6], F_far[3][7]);
+      ROS_INFO("  Row4 (wy):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_far[4][0], F_far[4][1], F_far[4][2], F_far[4][3], F_far[4][4], F_far[4][5], F_far[4][6], F_far[4][7]);
+      ROS_INFO("  Row5 (wz):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_far[5][0], F_far[5][1], F_far[5][2], F_far[5][3], F_far[5][4], F_far[5][5], F_far[5][6], F_far[5][7]);
+      ROS_INFO("[TS-IBVS] F_close (Le+ at Z_min=%.2f) - 6x8 matrix:", Z_min_);
+      ROS_INFO("  Row0 (vx):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_close[0][0], F_close[0][1], F_close[0][2], F_close[0][3], F_close[0][4], F_close[0][5], F_close[0][6], F_close[0][7]);
+      ROS_INFO("  Row1 (vy):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_close[1][0], F_close[1][1], F_close[1][2], F_close[1][3], F_close[1][4], F_close[1][5], F_close[1][6], F_close[1][7]);
+      ROS_INFO("  Row2 (vz):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_close[2][0], F_close[2][1], F_close[2][2], F_close[2][3], F_close[2][4], F_close[2][5], F_close[2][6], F_close[2][7]);
+      ROS_INFO("  Row3 (wx):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_close[3][0], F_close[3][1], F_close[3][2], F_close[3][3], F_close[3][4], F_close[3][5], F_close[3][6], F_close[3][7]);
+      ROS_INFO("  Row4 (wy):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_close[4][0], F_close[4][1], F_close[4][2], F_close[4][3], F_close[4][4], F_close[4][5], F_close[4][6], F_close[4][7]);
+      ROS_INFO("  Row5 (wz):  [%+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f %+.4f]",
+               F_close[5][0], F_close[5][1], F_close[5][2], F_close[5][3], F_close[5][4], F_close[5][5], F_close[5][6], F_close[5][7]);
+      
+      // Log Le matrices (8x6 interaction matrix) - HARDCODED B1, B2 from LMI solution
+      // B1 = Le at Z_max (far vertex)
+      ROS_INFO("[TS-IBVS] B1 (Le at Z_max - LMI hardcoded) - 8x6 matrix:");
+      ROS_INFO("  Row0: [-1.0000 +0.0000 -0.0625 +0.0039 -1.0039 -0.0625]");
+      ROS_INFO("  Row1: [+0.0000 -1.0000 -0.0625 +1.0039 -0.0039 +0.0625]");
+      ROS_INFO("  Row2: [-1.0000 +0.0000 +0.0625 -0.0039 -1.0039 -0.0625]");
+      ROS_INFO("  Row3: [+0.0000 -1.0000 -0.0625 +1.0039 +0.0039 -0.0625]");
+      ROS_INFO("  Row4: [-1.0000 +0.0000 +0.0625 +0.0039 -1.0039 +0.0625]");
+      ROS_INFO("  Row5: [+0.0000 -1.0000 +0.0625 +1.0039 -0.0039 -0.0625]");
+      ROS_INFO("  Row6: [-1.0000 +0.0000 -0.0625 -0.0039 -1.0039 +0.0625]");
+      ROS_INFO("  Row7: [+0.0000 -1.0000 +0.0625 +1.0039 +0.0039 +0.0625]");
+      
+      // B2 = Le at Z_min (close vertex)
+      ROS_INFO("[TS-IBVS] B2 (Le at Z_min - LMI hardcoded) - 8x6 matrix:");
+      ROS_INFO("  Row0: [-2.0000 +0.0000 -0.1250 +0.0039 -1.0039 -0.0625]");
+      ROS_INFO("  Row1: [+0.0000 -2.0000 -0.1250 +1.0039 -0.0039 +0.0625]");
+      ROS_INFO("  Row2: [-2.0000 +0.0000 +0.1250 -0.0039 -1.0039 -0.0625]");
+      ROS_INFO("  Row3: [+0.0000 -2.0000 -0.1250 +1.0039 +0.0039 -0.0625]");
+      ROS_INFO("  Row4: [-2.0000 +0.0000 +0.1250 +0.0039 -1.0039 +0.0625]");
+      ROS_INFO("  Row5: [+0.0000 -2.0000 +0.1250 +1.0039 -0.0039 -0.0625]");
+      ROS_INFO("  Row6: [-2.0000 +0.0000 -0.1250 -0.0039 -1.0039 +0.0625]");
+      ROS_INFO("  Row7: [+0.0000 -2.0000 +0.1250 +1.0039 +0.0039 +0.0625]");
+    }
     
     // Compute effective lambda for logging (NOT used for control)
     double lambda_eff = h_close * lambda_1_ + h_far * lambda_2_;
@@ -812,11 +950,11 @@ private:
                 cv::FONT_HERSHEY_SIMPLEX, 0.45, cv::Scalar(200, 200, 200), 1);
     
     // Show depth stress test params if active
-    if (std::abs(depth_scale_ - 1.0) > 0.001 || std::abs(depth_bias_) > 0.001) {
-      snprintf(info, sizeof(info), "Depth stress: scale=%.2f bias=%.2f", depth_scale_, depth_bias_);
-      cv::putText(viz, info, cv::Point(10, 125),
-                  cv::FONT_HERSHEY_SIMPLEX, 0.45, cv::Scalar(0, 255, 255), 1);
-    }
+   // if (std::abs(depth_scale_ - 1.0) > 0.001 || std::abs(depth_bias_) > 0.001) {
+  //    snprintf(info, sizeof(info), "Depth stress: scale=%.2f bias=%.2f", depth_scale_, depth_bias_);
+ //     cv::putText(viz, info, cv::Point(10, 125),
+ //                 cv::FONT_HERSHEY_SIMPLEX, 0.45, cv::Scalar(0, 255, 255), 1);
+ //   }
     
     // Draw TS membership visualization (bar)
     int bar_x = 10, bar_y = 140, bar_w = 200, bar_h = 20;

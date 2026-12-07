@@ -1,0 +1,22 @@
+{
+  "qmm_mpc": {
+    "n": 1.0,
+    "success_rate_percent": 0.0,
+    "final_max_point_error_px_mean": 46.484803737747725,
+    "final_max_point_error_px_std": 0.0,
+    "time_to_convergence_s_mean": NaN,
+    "time_to_convergence_s_std": NaN,
+    "error_auc_px_s_mean": 925.8280722084191,
+    "error_auc_px_s_std": 0.0,
+    "control_effort_mean": 0.049379243345963005,
+    "control_effort_std": 0.0,
+    "saturation_percent_mean": 93.54838709677419,
+    "saturation_percent_std": 0.0,
+    "min_visibility_margin_px_mean": 1.0910339999999792,
+    "min_visibility_margin_px_std": 0.0,
+    "mean_solve_time_ms_mean": 56.51330183870966,
+    "mean_solve_time_ms_std": 0.0,
+    "max_solve_time_ms_mean": 114.921331,
+    "max_solve_time_ms_std": 0.0
+  }
+}

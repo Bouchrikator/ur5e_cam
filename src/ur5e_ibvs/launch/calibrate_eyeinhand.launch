@@ -1,0 +1,48 @@
+<launch>
+  <!--
+    Eye-in-hand calibration data collection for UR5e + RealSense D435.
+    
+    Prerequisites (launch in a separate terminal BEFORE this):
+      roslaunch ur_robot_driver ur5_bringup.launch robot_ip:=192.168.1.133
+    
+    Usage:
+      roslaunch ur5e_ibvs calibrate_eyeinhand.launch
+      roslaunch ur5e_ibvs calibrate_eyeinhand.launch detection_mode:=apriltag marker_size:=0.08
+  -->
+
+  <param name="/use_sim_time" value="false" />
+
+  <!-- =========================================== -->
+  <!-- INTEL REALSENSE D435 CAMERA                 -->
+  <!-- =========================================== -->
+  <include file="$(find realsense2_camera)/launch/rs_camera.launch">
+    <arg name="camera" value="camera" />
+    <arg name="color_width" value="640" />
+    <arg name="color_height" value="480" />
+    <arg name="color_fps" value="30" />
+    <arg name="enable_depth" value="false" />
+  </include>
+
+  <!-- =========================================== -->
+  <!-- CALIBRATION DATA COLLECTOR                  -->
+  <!-- =========================================== -->
+  <arg name="detection_mode" default="aruco" doc="aruco, apriltag, or sphere" />
+  <arg name="marker_size" default="0.05" doc="Calibration marker size in meters" />
+  <arg name="marker_id" default="0" doc="ArUco/AprilTag marker ID to detect" />
+  <arg name="aruco_dict_id" default="0" doc="0=4x4_50, 1=4x4_100, 2=5x5_50, 3=6x6_50" />
+  <arg name="base_frame" default="base_link" />
+  <arg name="ee_frame" default="tool0" doc="UR driver publishes tool0 TF" />
+
+  <node pkg="ur5e_ibvs" type="collect_calibration_data.py"
+        name="calibration_collector" output="screen">
+    <param name="base_frame" value="$(arg base_frame)" />
+    <param name="ee_frame" value="$(arg ee_frame)" />
+    <param name="camera_frame" value="camera_color_optical_frame" />
+    <param name="detection_mode" value="$(arg detection_mode)" />
+    <param name="marker_size" value="$(arg marker_size)" />
+    <param name="marker_id" value="$(arg marker_id)" />
+    <param name="aruco_dict_id" value="$(arg aruco_dict_id)" />
+    <param name="output_dir" value="$(find ur5e_ibvs)/config" />
+  </node>
+
+</launch>

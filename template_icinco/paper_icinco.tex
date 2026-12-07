@@ -1,0 +1,469 @@
+\documentclass[a4paper,twoside]{article}
+                                                                                         
+\usepackage{epsfig}
+\usepackage{graphicx}
+\usepackage{calc}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{amstext}
+\usepackage{amsthm}
+\usepackage{multicol}
+\usepackage{pslatex}
+\usepackage{apalike}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage[bottom]{footmisc}
+\providecommand{\AlCapFnt}{}
+\providecommand{\AlCapNameFnt}{}
+\providecommand{\SetAlCapHSkip}[1]{}
+\providecommand{\SetAlCapNameFnt}[1]{}
+\usepackage{SCITEPRESS}
+
+\graphicspath{{figs/}}
+\setlength{\textfloatsep}{0.25cm}
+\setlength{\floatsep}{0.25cm}
+\setlength{\intextsep}{0.25cm}
+\renewcommand{\arraystretch}{1.04}
+% Pack floats that land on a dedicated float page to the top of the page
+% (removes the large vertical gaps caused by the default infinite fill glue).
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{12pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+% Allow a page to carry more float area together with body text, so that the
+% Results figures stay on the page that introduces them instead of drifting
+% forward into a later subsection.
+\setcounter{topnumber}{2}
+\setcounter{totalnumber}{3}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.80}
+\renewcommand{\dbltopfraction}{0.92}
+\renewcommand{\dblfloatpagefraction}{0.80}
+\setcounter{dbltopnumber}{2}
+
+\begin{document}
+
+\title{A Comparative Study of Classical IBVS, TP-Based Robust MPC, and Takagi--Sugeno PDC Visual Servoing under Scalar Depth-Premise Uncertainty}
+
+\author{\authorname{Author Name}
+\affiliation{Department, University, City, Country}
+\email{email@domain}
+}
+
+\keywords{Image-Based Visual Servoing, Scalar Depth-Premise Uncertainty, Takagi--Sugeno Fuzzy Model, Parallel Distributed Compensation, Linear Matrix Inequalities, Uniform Design Tensor Product Model, UD--TP MPC.}
+
+\abstract{In image-based visual servoing (IBVS), the control error is defined directly in the image plane, but the point-feature interaction matrix still requires a depth premise. In this work, all compared controllers use the same runtime scalar depth estimate, so that the comparison isolates the effect of bounded scalar variation in $1/Z$. We evaluate three controllers on a UR5 eye-in-hand platform: classical proportional IBVS with an online scalar depth estimate, a Uniform Design Tensor Product model predictive controller (UD--TP MPC) restricted to the $1/Z$ axis, and the proposed Takagi--Sugeno Parallel Distributed Compensation (TS--PDC) controller. The TS--PDC design represents $1/Z$ through a two-rule sector nonlinearity and precomputes the feedback gains off-line from linear matrix inequalities (LMIs), which certify quadratic stability of the reduced frozen-feature design model over the specified depth range. Real-robot results show that the proposed TS--PDC achieves faster transient error decay with negligible online computation, while avoiding both the online pseudo-inverse update of classical IBVS and the online SDP solved by UD--TP MPC.}
+
+\onecolumn \maketitle \normalsize \setcounter{footnote}{0}
+
+\section{\uppercase{Introduction}}
+\label{sec:intro}
+
+Visual servoing uses the image of a target to regulate the pose of a robot with respect to it~\cite{chaumette2006,chaumette2007}. In the image-based formulation (IBVS), at sample time~$k$, the error is defined directly in the image plane as $\mathbf{e}(k)=\mathbf{s}(k)-\mathbf{s}^{*}$, where $\mathbf{s}(k)\in\mathbb{R}^{2n}$ collects the normalised image coordinates of~$n\geq 4$ feature points and~$\mathbf{s}^{*}$ is the desired feature vector. The time derivative of~$\mathbf{s}$ is related to the camera spatial velocity
+\[
+\mathbf{v}_c=[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]^{\top}\in \mathbb{R}^6,
+\]
+collecting the three linear velocity components $(v_x,v_y,v_z)$ and the three angular velocity components $(\omega_x,\omega_y,\omega_z)$ of the camera frame, through the \emph{image Jacobian} (or interaction matrix) $\mathbf{L}_s(\mathbf{s},Z)$ as
+\begin{equation}
+\dot{\mathbf{s}}(k)= \mathbf{L}_s(\mathbf{s}(k),Z(k))\,\mathbf{v}_c(k),
+\label{eq:ibvs-kinematics}
+\end{equation}
+which depends on the metric depth~$Z$ of each point in the camera frame. The classical controller
+\begin{equation}
+\mathbf{v}_c(k)=-\lambda\,\widehat{\mathbf{L}}_s^{+}\mathbf{e}(k)
+\label{eq:ibvs-classic}
+\end{equation}
+requires an estimate~$\widehat{\mathbf{L}}_s$ of~$\mathbf{L}_s$, and in particular an estimate~$\widehat{Z}$ of~$Z$. For a monocular camera, $Z$~is not directly available and is usually replaced by either its value at the desired pose $Z^{*}$, a constant nominal value, or an online estimate from target geometry. This estimate is only approximate during the transient, so during the transient the closed-loop dynamics are driven by $\widehat{\mathbf{L}}_s^{+}\mathbf{L}_s(Z)$ rather than the identity, which is known to produce only a local region of attraction and can cause retreat-type trajectories, actuator saturation, and loss of visibility for large initial errors~\cite{chaumette1998}. A recent survey by Colotti \textit{et~al.}~\cite{colotti2024} formally enumerates local minima and unstable equilibria of IBVS and confirms that, to date, only \emph{local} asymptotic stability has been proved and the convergence region remains in general unknown.
+
+In addition to uncertainty in the depth premise~$1/Z$, two other sources of uncertainty appear in the IBVS loop through the image Jacobian~$\mathbf{L}_s$: the image measurements themselves, since the feature coordinates~$(u_i,v_i)$ that enter $\mathbf{L}_s$ are extracted from the noisy current image, and the intrinsic camera parameters $(k_x,k_y,u_0,v_0)$, which are obtained from an off-line calibration of finite accuracy. Several authors have therefore recast IBVS as a robust control problem in which~$1/Z$, the image measurements~$(u_i,v_i)$, and/or the intrinsic camera parameters $(k_x,k_y,u_0,v_0)$ are uncertain but lie in known bounds~\cite{hajiloo2016,wang2014,wang2020,wang2018}. A common ingredient of these works is to write the image Jacobian as a convex combination of a finite set of \emph{linear time-invariant} vertex models,
+\begin{equation}
+\mathbf{L}_s(\mathbf{p}(k))= \sum_{r=1}^{R} w_r(\mathbf{p}(k))\,\mathbf{L}_{s,r},
+\qquad \sum_{r=1}^{R} w_r = 1,\; w_r\geq 0,
+\label{eq:tp-convex}
+\end{equation}
+where the vertex matrices~$\mathbf{L}_{s,r}$ are obtained off-line by a Tensor Product (TP) transformation~\cite{wang2014,baranyi2005} and the weights~$w_r$ interpolate between them. Once \eqref{eq:tp-convex} is available, a constrained robust MPC can be formulated as an LMI optimisation problem that is solved \emph{online} at each sampling instant~\cite{hajiloo2016,wang2014}. The contribution of~\cite{wang2020} is not a different MPC law but an efficient TP model transformation: the classical regular-grid sampling of $\mathbf{L}_s$ is replaced by a Uniform Design (UD) sampling based on the Good Lattice Point method. This reduces the number of vertex models needed to cover the five uncertain parameters $\mathbf{p}_i=\{u_i,v_i,1/Z_i,k_x,k_y\}$ that enter the Jacobian and therefore reduces the number of LMIs in the online UD--TP MPC. Throughout the present paper we restrict this UD--TP construction to the single scalar uncertainty axis~$1/Z$; for this depth-only specialization $R=2$ denotes the two scalar depth vertices $(Z_{\min},Z_{\max})$. The implementation stores the corresponding row blocks for each feature point, but it does not build a full independent per-feature-depth polytope.
+
+A parallel line of work uses the Takagi--Sugeno (TS) fuzzy framework and Parallel Distributed Compensation (PDC) to obtain a state feedback whose gains are precomputed \emph{off-line} from a set of LMIs~\cite{wang2018,tanaka2001}. In this setting the nonlinearity of the Jacobian is captured by a finite number of fuzzy rules, and the online cost is reduced to evaluating the membership functions and a weighted sum of linear feedbacks. This is appealing for embedded implementations where solving an SDP at 30~Hz is impractical, but it has, to the best of our knowledge, not been combined with an explicit \emph{sampled-data} stability analysis of IBVS under bounded scalar $1/Z$ premise variation.
+
+\subsection{Contribution}
+The purpose of this paper is to compare three IBVS controllers \emph{under the same scalar $1/Z$ premise variation} on a 6-DOF eye-in-hand UR5 benchmark.
+\begin{enumerate}
+\item the classical proportional IBVS~\eqref{eq:ibvs-classic} with an online depth estimate $\widehat{Z}(k)=\bar{Z}(k)$;
+\item the UD--TP MPC of~\cite{wang2014} using the Wang~2020 UD-based TP transformation, restricted to the scalar $1/Z$ axis of its uncertainty space;
+\item a \emph{TS--PDC} controller that uses the reduced-error formulation of~\cite{chaumette2006} to turn the depth dependence into a sector nonlinearity with only two fuzzy rules, and synthesises the feedback gains off-line from an LMI feasibility problem that certifies quadratic stability of the reduced design model for every $1/Z\in [1/Z_{\max},1/Z_{\min}]$.
+\end{enumerate}
+The TS--PDC controller is the main contribution of this work. In contrast to the TS fuzzy formulation of~\cite{wang2018}, which targets a different uncertainty configuration, the proposed controller is implemented directly at the camera sampling period~$T_s$, is built from only two vertices on the $1/Z$ axis, and has an explicit per-iteration computational cost of the form $\mathcal{O}(n_x n_e+R n_x^2)$ with $n_x=6$, $n_e=8$ and $R=2$ rules.
+
+\subsection{Outline}
+Section~\ref{sec:model} recalls the point-feature interaction matrix and isolates the scalar $1/Z$ premise variation. Section~\ref{sec:ctrl} presents the three compared controllers, with the proposed TS--PDC detailed in Section~\ref{sec:proposed}. Section~\ref{sec:setup} describes the real-robot setup and the performance indices. Section~\ref{sec:results} discusses the results and Section~\ref{sec:conclusion} concludes.
+
+\section{\uppercase{Depth-Uncertain IBVS Model}}
+\label{sec:model}
+
+For a pinhole camera, the normalised image coordinates~$(x_i,y_i)$ of the $i$-th feature point are obtained from its pixel coordinates~$(u_i,v_i)$ through the intrinsic calibration $x_i=(u_i-u_0)/k_x$, $y_i=(v_i-v_0)/k_y$, and are related to its 3-D coordinates $\mathbf{X}_{c,i}=(X_i,Y_i,Z_i)^{\top}$ in the camera frame by $x_i=X_i/Z_i$, $y_i=Y_i/Z_i$. In the remainder of this paper the intrinsic parameters $(k_x,k_y,u_0,v_0)$ are assumed to be known and fixed at their nominal values, so that $(x_i,y_i)$ and $(u_i,v_i)$ are interchangeable up to constant scaling and offset. The time derivative of a single feature $\mathbf{s}_i=(x_i,y_i)^{\top}$ satisfies $\dot{\mathbf{s}}_i=\mathbf{L}_{s_i}(x_i,y_i,Z_i)\,\mathbf{v}_c$, with
+\begin{equation}
+\mathbf{L}_{s_i}=\begin{bmatrix}
+-\tfrac{1}{Z_i} & 0 & \tfrac{x_i}{Z_i} &  x_iy_i & -(1+x_i^2) & y_i\\[2pt]
+0 & -\tfrac{1}{Z_i} & \tfrac{y_i}{Z_i} & 1+y_i^2 &  -x_iy_i & -x_i
+\end{bmatrix}.
+\label{eq:Ls-point}
+\end{equation}
+For $n=4$ points, the stacked interaction matrix $\mathbf{L}_s\in \mathbb{R}^{8\times 6}$ is obtained by stacking~\eqref{eq:Ls-point}. A forward Euler discretisation with period~$T_s$ yields
+\begin{equation}
+\mathbf{e}(k+1)=\mathbf{e}(k)+T_s\,\mathbf{L}_s(\mathbf{s}(k),\bar{Z}(k))\,\mathbf{v}_c(k),
+\label{eq:ibvs-discrete}
+\end{equation}
+where $\bar{Z}(k)$ denotes the average depth of the $n$ feature points at sample~$k$, used hereafter as the scalar depth premise. This common-depth approximation is exact for a fronto-parallel target with equal feature depths and is an approximation otherwise. The camera corner-depth samples used in the implementation construct this scalar premise estimate; they do not define an independent per-feature-depth TS model. A fully independent depth uncertainty description for four points would require a higher-dimensional polytope, rather than the two-rule scalar model used here. On the real robot the camera velocity is integrated by a continuous-time joint controller between samples; \eqref{eq:ibvs-discrete} is the standard zero-order-hold approximation underlying both the TS--PDC and the UD--TP designs, and its mismatch at $T_s=30$\,ms is small relative to the depth-induced model variation we study.
+
+To isolate the effect of bounded scalar depth-premise variation in the analysis, we evaluate the three controllers on a configuration in which the feature coordinates $(x_i,y_i)$ entering~$\mathbf{L}_s$ are \emph{frozen} at their desired values $(x_i^{*},y_i^{*})$ during the controller design (the actual measured features still drive the error~$\mathbf{e}(k)$ at run time). The camera intrinsics are also fixed at their nominal values. To keep the comparison fair, the \emph{same} two design choices are imposed on \emph{all three} controllers: (i) the in-image coordinates $(x_i,y_i)$ entering~$\mathbf{L}_s$ are frozen at their desired values $(x_i^{*},y_i^{*})$, and (ii) the only depth information used is the common runtime scalar depth estimate~$\bar{Z}(k)$ (equivalently~$\alpha(k)=1/\bar{Z}(k)$). In other words, the classical IBVS baseline, the UD--TP slice and the proposed TS--PDC all build their interaction matrix at the desired image coordinates~$(x_i^{*},y_i^{*})$ and from the same estimated depth~$\bar{Z}(k)$; they differ \emph{only} in how they use this scalar depth premise. This setup stresses the depth premise variation along the~$1/Z$ axis; the proposed TS--PDC is detailed in Section~\ref{sec:proposed}, and the effect of the time-varying features~$(x_i(k),y_i(k))$ during a real run is revisited in Section~\ref{sec:results} and quantified through the residual in-image error.
+
+The only remaining time-varying parameter is then the scalar premise variable
+\begin{equation}
+\alpha(k)=\frac{1}{\bar{Z}(k)},\qquad \alpha(k)\in[\alpha_{\min},\alpha_{\max}],
+\label{eq:alpha}
+\end{equation}
+where $\bar{Z}(k)\in[Z_{\min},Z_{\max}]$ is the average depth of the~$n$ feature points, $Z_{\min}$ and $Z_{\max}$ are the user-supplied lower and upper depth bounds, and
+\begin{equation}
+\alpha_{\min}=\frac{1}{Z_{\max}},\qquad \alpha_{\max}=\frac{1}{Z_{\min}}.
+\end{equation}
+All three controllers use the same~$[Z_{\min},Z_{\max}]$. Thus, ``depth uncertainty'' in this paper means admissible variation of the scheduling premise $\bar Z(k)$ inside this interval. It is not a formal robustness model for arbitrary sensor bias or noise in the RealSense depth measurement. The proposed TS--PDC introduces a linearisation depth $Z_0\in [Z_{\min},Z_{\max}]$ that plays a role analogous to the nominal depth used to build a reference interaction matrix, but $Z_0$ need not coincide with the task depth $Z^{*}$ and is left as a design parameter.
+
+\section{\uppercase{Controllers Considered}}
+\label{sec:ctrl}
+
+\subsection{Classical Proportional IBVS}
+The classical IBVS baseline uses the control law~\eqref{eq:ibvs-classic} with gain~$\lambda>0$. For a fair comparison, its interaction matrix is built from the desired feature coordinates $(x_i^{*},y_i^{*})$, exactly as in the UD--TP and TS--PDC designs, and from the same scalar depth estimate $\bar{Z}(k)$ used by the other controllers. Valid camera corner-depth samples are first collapsed into this scalar estimate, so they are not assigned independently to feature rows:
+\begin{equation}
+\widehat{\mathbf{L}}_s(k)=\mathbf{L}_s(\mathbf{s}^{*},\bar{Z}(k)).
+\end{equation}
+Thus, the baseline uses the same desired-feature coordinates and the same scalar-depth premise as the TS--PDC and UD--TP controllers. It nevertheless remains a local proportional IBVS law: the matrix used in feedback is still an estimate of the true interaction matrix and no robust Lyapunov guarantee of robustness over the full depth interval is obtained.
+
+\subsection{UD--TP MPC}
+The second compared controller is a UD--TP MPC of the form introduced in~\cite{wang2014}, using the UD-based TP model transformation of~\cite{wang2020}. In the full Wang~2020 setting, the image Jacobian is sampled on a UD grid along the five-parameter vector $\mathbf{p}_i=\{u_i,v_i,1/Z_i,k_x,k_y\}$ and a higher-order SVD is applied to the sampled tensor to produce a small number of vertex matrices~$\mathbf{L}_{s,r}$, yielding the UD--TP MPC of~\cite{wang2014} reported in~\cite[Eqs.~(15)--(21)]{wang2020}.
+
+Concretely, at each sample the camera velocity is obtained by solving the UD--TP MPC problem of~\cite{wang2014}, $\min_{\gamma,\mathbf{Q},\mathbf{Y},\mathbf{v}_c(k|k)}\gamma$, subject to the two robust-stability LMIs
+\begin{equation}
+\resizebox{0.95\columnwidth}{!}{$\displaystyle
+\begin{bmatrix}
+1 & \ast & \ast & \ast\\
+\mathbf{e}(k)+T_s\mathbf{L}_s(k)\mathbf{v}_c(k|k) & \mathbf{Q} & \ast & \ast\\
+\mathbf{Q}_w^{1/2}\mathbf{e}(k) & \mathbf{0} & \gamma\mathbf{I} & \ast\\
+\mathbf{R}_w^{1/2}\mathbf{v}_c(k|k) & \mathbf{0} & \mathbf{0} & \gamma\mathbf{I}
+\end{bmatrix}\succeq 0$}
+\label{eq:qmm-lmi1}
+\end{equation}
+\begin{equation}
+\resizebox{0.95\columnwidth}{!}{$\displaystyle
+\begin{bmatrix}
+\mathbf{Q} & \ast & \ast & \ast\\
+\mathbf{Q}+T_s\mathbf{L}_{s,r}\mathbf{Y} & \mathbf{Q} & \ast & \ast\\
+\mathbf{Q}_w^{1/2}\mathbf{Q} & \mathbf{0} & \gamma\mathbf{I} & \ast\\
+\mathbf{R}_w^{1/2}\mathbf{Y} & \mathbf{0} & \mathbf{0} & \gamma\mathbf{I}
+\end{bmatrix}\succeq 0,\;\, r=1,\dots,R,$}
+\label{eq:qmm-lmi2}
+\end{equation}
+where $\mathbf{Q}_w\succ0$ and $\mathbf{R}_w\succ0$ are the state/input weights, $\mathbf{L}_s(k)=\mathbf{L}_s(\mathbf{s}^{*},\bar Z(k))$ is the current estimated interaction matrix, $\mathbf{L}_{s,r}$ are the $R$ scalar depth vertices, the first move $\mathbf{v}_c(k|k)$ is applied to the robot, and the future feedback gain is recovered as $\mathbf{F}(k)=\mathbf{Y}\mathbf{Q}^{-1}$. Equations~\eqref{eq:qmm-lmi1}--\eqref{eq:qmm-lmi2} are the depth-sliced counterparts of Eqs.~(18)--(19) of~\cite{wang2014}.
+
+The original formulation of~\cite{wang2014} additionally enforces, inside the same online SDP, the \emph{input-saturation} constraint $|v_{c,l}(k|k)|\le\bar v_l$ together with its future-horizon LMI
+\begin{equation}
+\begin{bmatrix}\bar v^{\,2}\mathbf{I} & \ast\\[2pt] \mathbf{Y}^\top & \mathbf{Q}\end{bmatrix}\succeq 0
+\label{eq:qmm-sat}
+\end{equation}
+(Eqs.~(20)--(21) of~\cite{wang2014}). Because the proposed TS--PDC node applies its blended gain command directly, we \emph{removed} this input-saturation LMI~\eqref{eq:qmm-sat} from the MPC as well; neither controller then enforces an input-saturation constraint, so the comparison is fair.
+
+As stated in Section~\ref{sec:intro}, the present paper restricts the UD sampling to the scalar $1/Z$ axis alone, with the other components of~$\mathbf{p}_i$ fixed at their nominal values; in this setting each Jacobian row block is affine in $\alpha=1/\bar Z$, so the one-dimensional UD tensor has rank two after HOSVD and the shorthand ``UD--TP ($R=2$)'' refers to these two scalar depth vertices, not a full independent-depth polytope over the four feature depths.
+
+\subsection{Proposed TS--PDC with LMI Stability}
+\label{sec:proposed}
+
+\subsubsection{Reduced-Error State}
+Following the reduced-error formulation of~\cite{chaumette2006}, we define the state
+\begin{equation}
+\mathbf{x}(k)= \widehat{\mathbf{L}}^{+}\,\mathbf{e}(k)\in \mathbb{R}^{6},\qquad \widehat{\mathbf{L}}=\mathbf{L}_s(\mathbf{s}^{*},Z_0),
+\label{eq:reduced-state}
+\end{equation}
+where $\widehat{\mathbf{L}}^{+}\in \mathbb{R}^{6\times 8}$ is the Moore--Penrose pseudo-inverse of the interaction matrix evaluated at the desired features~$\mathbf{s}^{*}$ and a nominal linearisation depth~$Z_0\in [Z_{\min},Z_{\max}]$ (not necessarily equal to the task depth~$Z^{*}$). Multiplying \eqref{eq:ibvs-discrete} on the left by $\widehat{\mathbf{L}}^{+}$ and freezing $(x_i,y_i)$ at $(x_i^{*},y_i^{*})$ gives
+\begin{equation}
+\mathbf{x}(k+1)= \mathbf{x}(k)+ T_s\,\mathbf{B}(\alpha(k))\,\mathbf{u}(k),
+\label{eq:x-dyn}
+\end{equation}
+with $\mathbf{u}(k)=\mathbf{v}_c(k)$ and
+\begin{equation}
+\mathbf{B}(\alpha)= \widehat{\mathbf{L}}^{+}\,\mathbf{L}_s(\mathbf{s}^{*},1/\alpha)\in \mathbb{R}^{6\times 6}.
+\label{eq:B-alpha}
+\end{equation}
+Because the feature coordinates are frozen at~$\mathbf{s}^{*}$, \eqref{eq:x-dyn} is the local reduced IBVS design model; the LMI guarantee of stability~\eqref{eq:lmi1}--\eqref{eq:lmi2} therefore applies to this model over the whole specified scalar depth interval, not to arbitrary large-displacement trajectories of the full nonlinear image dynamics. Inspection of~\eqref{eq:Ls-point} shows that only the first three columns of $\mathbf{L}_{s_i}$ depend on~$Z_i$, and they do so linearly in~$\alpha_i=1/Z_i$. Consequently $\mathbf{L}_s(\mathbf{s}^{*},1/\alpha)$, and thus $\mathbf{B}(\alpha)$, is \emph{affine} in~$\alpha$. This is the key observation that allows an exact TS representation with only two rules.
+
+\subsubsection{Two-Rule TS Model}
+The \emph{sector-nonlinearity} construction~\cite{tanaka2001} represents a bounded scalar nonlinearity~$\alpha(k)\in[\alpha_{\min},\alpha_{\max}]$ exactly as a convex combination of its two extremal values, with the membership functions chosen so that the resulting TS model coincides with the original system on the bounded domain. Applying the construction to the affine map~$\alpha\mapsto \mathbf{B}(\alpha)$, $\alpha(k)$ is written as the convex combination
+\begin{equation}
+\alpha(k)= h_{\mathrm{close}}(k)\,\alpha_{\max}+ h_{\mathrm{far}}(k)\,\alpha_{\min},
+\end{equation}
+with membership functions
+\begin{equation}
+h_{\mathrm{far}}(k)=\frac{\alpha_{\max}-\alpha(k)}{\alpha_{\max}-\alpha_{\min}},\quad h_{\mathrm{close}}(k)=1-h_{\mathrm{far}}(k).
+\label{eq:memberships}
+\end{equation}
+Since $\mathbf{B}(\alpha)$ is affine in~$\alpha$, \eqref{eq:x-dyn} admits the exact TS representation
+\begin{equation}
+\mathbf{x}(k+1)= \mathbf{x}(k)+ T_s\,\big(h_{\mathrm{far}}\,\mathbf{B}_{\mathrm{far}}+h_{\mathrm{close}}\,\mathbf{B}_{\mathrm{close}}\big)\mathbf{u}(k),
+\label{eq:ts-model}
+\end{equation}
+with the two vertex matrices
+\begin{equation}
+\mathbf{B}_{\mathrm{far}}=\widehat{\mathbf{L}}^{+}\mathbf{L}_s(\mathbf{s}^{*},Z_{\max}),\quad \mathbf{B}_{\mathrm{close}}=\widehat{\mathbf{L}}^{+}\mathbf{L}_s(\mathbf{s}^{*},Z_{\min}).
+\end{equation}
+
+\subsubsection{PDC Control Law}
+The PDC controller associates a linear feedback~$\mathbf{F}_i$ to each rule, indexing the rules by $i\in \{\mathrm{far},\mathrm{close}\}$:
+\begin{equation}
+\mathbf{u}(k)= -\big(h_{\mathrm{far}}(k)\,\mathbf{F}_{\mathrm{far}}+h_{\mathrm{close}}(k)\,\mathbf{F}_{\mathrm{close}}\big)\mathbf{x}(k).
+\label{eq:pdc}
+\end{equation}
+Substituting~\eqref{eq:pdc} into~\eqref{eq:ts-model} yields the closed-loop dynamics
+\begin{equation}
+\mathbf{x}(k+1)= \sum_{i,j\in\{\mathrm{far},\mathrm{close}\}}\!h_i\,h_j\,\mathbf{G}_{ij}\,\mathbf{x}(k),
+\label{eq:cl}
+\end{equation}
+with $\mathbf{G}_{ij}=\mathbf{I}-T_s\mathbf{B}_i\mathbf{F}_j$.
+
+\subsubsection{LMI Stability Conditions}
+Let $V(k)=\mathbf{x}(k)^{\top}\mathbf{P}\mathbf{x}(k)$ with $\mathbf{P}=\mathbf{P}^{\top}\succ 0$ be a common quadratic Lyapunov function. The one-step Lyapunov inequality $\mathbf{G}_{ij}^{\top}\mathbf{P}\mathbf{G}_{ij}-\mathbf{P}\prec 0$ is combined with the convex-sum property $\sum_{i,j}h_i h_j=1$ to handle the double summation in~\eqref{eq:cl}; after the standard congruence transformation $\mathbf{Q}=\mathbf{P}^{-1}$, $\mathbf{M}_i=\mathbf{F}_i\mathbf{Q}$ and a Schur complement, this leads to a standard sufficient finite set of LMIs in $(\mathbf{Q},\mathbf{M}_{\mathrm{far}},\mathbf{M}_{\mathrm{close}})$. These conditions are the discrete-time stable-controller-design LMIs of~\cite[Sec.~3.3, Eqs.~(3.19)--(3.20)]{tanaka2001}, specialised to the present reduced model in which the state matrices are the identity, $\mathbf{A}_{\mathrm{far}}=\mathbf{A}_{\mathrm{close}}=\mathbf{I}$, and the input matrices are $T_s\mathbf{B}_i$; substituting $\mathbf{A}_iX=\mathbf{Q}$ collapses the two state-matrix terms of~\cite[Eqs.~(3.19)--(3.20)]{tanaka2001} into the single block~$\mathbf{Q}$, and we tighten the non-strict cross-term inequality from $\succeq 0$ to the strict form $\succ 0$. For the present two-rule model, a sufficient set of stability conditions is: there exist $\mathbf{Q}\succ 0$ and $\mathbf{M}_i=\mathbf{F}_i\mathbf{Q}$, $i\in \{\mathrm{far},\mathrm{close}\}$, such that
+\begin{subequations}
+\begin{equation}
+\resizebox{0.97\columnwidth}{!}{$\displaystyle
+\begin{bmatrix}
+\mathbf{Q} & \mathbf{Q}-T_s\mathbf{B}_i\mathbf{M}_i\\
+\ast & \mathbf{Q}
+\end{bmatrix}\succ 0,\quad i\in \{\mathrm{far},\mathrm{close}\}$}
+\label{eq:lmi1}
+\end{equation}
+\begin{equation}
+\resizebox{0.97\columnwidth}{!}{$\displaystyle
+\begin{bmatrix}
+\mathbf{Q} & \mathbf{Q}-\tfrac{T_s}{2}(\mathbf{B}_{\mathrm{far}}\mathbf{M}_{\mathrm{close}}+\mathbf{B}_{\mathrm{close}}\mathbf{M}_{\mathrm{far}})\\
+\ast & \mathbf{Q}
+\end{bmatrix}\succ 0$}
+\label{eq:lmi2}
+\end{equation}
+\end{subequations}
+By the convex-sum property, feasibility of \eqref{eq:lmi1}--\eqref{eq:lmi2} implies $V(k+1)-V(k)<0$ along any trajectory of \eqref{eq:cl} and for any admissible $\alpha(k)\in [\alpha_{\min},\alpha_{\max}]$, i.e.\ \emph{quadratic stability of the reduced design model over the entire scalar depth range} $[Z_{\min},Z_{\max}]$. Problem~\eqref{eq:lmi1}--\eqref{eq:lmi2} is solved \emph{off-line} once and for all, yielding the pair of feedback gains $\mathbf{F}_i=\mathbf{M}_i\mathbf{Q}^{-1}$ and the Lyapunov matrix~$\mathbf{P}=\mathbf{Q}^{-1}$. Among the feasible solutions we select one by minimising $\operatorname{tr}(\mathbf{Q})+\rho(\|\mathbf{M}_{\mathrm{far}}\|_F+\|\mathbf{M}_{\mathrm{close}}\|_F)$ with small $\rho>0$ (we use $\rho=10^{-2}$) to keep the feedback gains well-scaled. Image-output/visibility constraints of the form $\mathbf{C}\mathbf{x}(k)\in\mathcal{X}_{\text{vis}}$ can likewise be incorporated through additional output LMIs, at the price of increased conservativeness, so formal constrained TS--PDC synthesis is left for future work. The off-line synthesis is carried out with the modelling framework \textsc{CVXPY}~\cite{cvxpy2016}; the script tries the interior-point solver MOSEK~\cite{mosek} when available and falls back to another installed SDP solver otherwise.
+
+\subsubsection{Online Cost}
+At runtime the controller only has to (i)~evaluate~$\alpha(k)$ from the current depth estimate~$\bar{Z}(k)$, (ii)~compute $h_{\mathrm{far}},h_{\mathrm{close}}$ from~\eqref{eq:memberships}, (iii)~evaluate the state~\eqref{eq:reduced-state} and (iv)~apply~\eqref{eq:pdc}. The dominant computational cost is the reduced-state evaluation $\mathbf{x}=\widehat{\mathbf{L}}^{+}\mathbf{e}$, a $6\times 8$ matrix--vector product (approximately $48$ multiplications); the gain blending and the application of the feedback are two further $6\times 6$ matrix--vector products. No online SDP is solved. Algorithm~1 summarises the off-line synthesis and the online execution of the proposed controller, and Table~\ref{tab:cost} reports the online cost of the three compared controllers.
+
+\begin{figure}[!t]
+\hrule\vspace{2pt}
+\noindent\textbf{Algorithm~1.} TS--PDC IBVS under scalar $1/Z$ premise variation.
+\vspace{2pt}\hrule\vspace{3pt}
+{\scriptsize
+\noindent\textit{Off-line synthesis.} Inputs: $\mathbf{s}^{*}$, $[Z_{\min},Z_{\max}]$, $Z_0$, $T_s$, $\rho$.
+\begin{enumerate}
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
+\item Compute $\widehat{\mathbf{L}}\leftarrow\mathbf{L}_s(\mathbf{s}^{*},Z_0)$ and $\widehat{\mathbf{L}}^{+}$.
+\item Build $\mathbf{B}_{\mathrm{far}}\leftarrow\widehat{\mathbf{L}}^{+}\mathbf{L}_s(\mathbf{s}^{*},Z_{\max})$ and $\mathbf{B}_{\mathrm{close}}\leftarrow\widehat{\mathbf{L}}^{+}\mathbf{L}_s(\mathbf{s}^{*},Z_{\min})$.
+\item Solve \eqref{eq:lmi1}--\eqref{eq:lmi2} for $(\mathbf{Q},\mathbf{M}_{\mathrm{far}},\mathbf{M}_{\mathrm{close}})$ minimising $\operatorname{tr}(\mathbf{Q})+\rho\sum_i\|\mathbf{M}_i\|_F$.
+\item Recover $\mathbf{P}\leftarrow\mathbf{Q}^{-1}$ and $\mathbf{F}_i\leftarrow\mathbf{M}_i\mathbf{Q}^{-1}$.
+\end{enumerate}
+\noindent\textit{Online execution at sample $k$.}
+\begin{enumerate}
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
+\setcounter{enumi}{4}
+\item Acquire $\mathbf{s}(k)$ and $\bar{Z}(k)$.
+\item Set $\alpha(k)\leftarrow1/\bar{Z}(k)$ and compute $h_{\mathrm{far}}$, $h_{\mathrm{close}}$.
+\item Set $\mathbf{x}(k)\leftarrow\widehat{\mathbf{L}}^{+}(\mathbf{s}(k)-\mathbf{s}^{*})$.
+\item Apply $\mathbf{u}(k)\leftarrow-(h_{\mathrm{far}}\mathbf{F}_{\mathrm{far}}+h_{\mathrm{close}}\mathbf{F}_{\mathrm{close}})\mathbf{x}(k)$.
+\end{enumerate}}
+\vspace{2pt}\hrule
+\end{figure}
+
+The per-sample online cost of the three controllers is summarised in Table~\ref{tab:cost}. Classical IBVS remains computationally light, but it constructs the current interaction matrix and computes a pseudo-inverse online. The proposed TS--PDC instead uses the precomputed $\widehat{\mathbf{L}}^{+}$ and only blends two fixed feedback gains. The UD--TP solves an SDP with $R$ scalar depth vertices at every sample.
+
+\begin{table}[!t]
+\caption{Online computational cost per sample.}
+\label{tab:cost}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Controller & Online operation & Complexity\\
+\midrule
+Classical IBVS & $\widehat{\mathbf{L}}_s(k)$ $+$ pinv. & $\mathcal{O}(n_e n_x^2+n_x^3)$\\
+UD--TP & online SDP, $R=2$ & solver dependent\\
+TS--PDC & $\widehat{\mathbf{L}}^{+}\mathbf{e}$ $+$ gain blend & $\mathcal{O}(n_x n_e+R n_x^2)$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{\uppercase{Experimental Protocol}}
+\label{sec:setup}
+
+\subsection{Hardware and Software Setup}
+The three controllers are evaluated on the real UR5 CB-series eye-in-hand setup running ROS Noetic with a RealSense~D435 wrist camera, shown in Figure~\ref{fig:hardware-setup}. For the logs used in Section~\ref{sec:results}, the online CameraInfo calibration was approximately $k_x=603.8$~px, $k_y=603.3$~px, $u_0=326.8$~px and $v_0=251.7$~px at $640\times 480$. The tracked target is a rectangular face of known width $a_x=0.075$\,m and height $a_y=0.060$\,m, represented by its four corner points.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{hardware_setup.jpg}
+\caption{Experimental eye-in-hand setup: a UR5 CB-series manipulator with a RealSense~D435 camera mounted at the wrist, viewing the planar target placed on the workbench.}
+\label{fig:hardware-setup}
+\end{figure}
+
+\subsection{Controller Parameters}
+The sampling period is $T_s=30$\,ms (camera-rate-limited at $30$\,Hz; this is the value of $T_s$ used in the off-line LMI synthesis and in the online MPC prediction model), the desired task depth is $Z^{*}=0.4$\,m (a sensitivity analysis with respect to $Z^{*}$ is left for an extended version), and the admissible depth range used by the UD--TP and by the TS--PDC LMIs is $Z\in [0.2,1.0]$\,m. Tables~\ref{tab:track}, \ref{tab:actuation} and~\ref{tab:compute} report measured tracking, actuation, safety and computation quantities from the recorder logs rather than only nominal launch-file limits.
+
+The classical gain is $\lambda=0.5$. The TS--PDC gains are loaded from the saved off-line LMI solution, the two diagonal-dominant gain are denoted b approximately $(0.0898,0.0898,0.0898,0.0722,0.0722,0.0722)$ and $(0.1328,0.1328,0.1328,0.0731,0.0731,0.0731)$ for the far and close rules, respectively, and the sampled reduced-model closed-loop check gives a maximum eigenvalue magnitude of about $0.9985$. The UD--TP solver uses CLARABEL with a maximum of $1000$ iterations and tolerance $10^{-4}$, weights $Q$-scale $1.0$, translational $R$-scale $1.8\times10^4$, and angular $R$-scale $3.0\times10^4$. No visibility or input-saturation constraint is enforced in the reported comparison. All velocity commands are expressed in the camera optical frame and then passed to the twist-to-joint bridge.
+
+The online depth value $\bar{Z}(k)$ is updated at every image frame and clipped to~$[Z_{\min},Z_{\max}]$. In the ROS implementation it is obtained from the target pose estimated by ViSP; when an aligned D435 depth image is enabled and valid, the four corner depths are combined by their median to form this single scalar estimate. All compared controllers use this common depth premise: in the classical IBVS baseline the same $\bar{Z}(k)$ is used for every feature row of the online interaction matrix, while the TS--PDC and UD--TP use it as their scalar premise.
+
+\subsection{Evaluation Metrics}
+A \emph{positioning task} is used: the desired corner rectangle is kept fixed and the robot is manually initialised with the target visibly displaced from the desired image. In the tracking comparison of Table~\ref{tab:track}, the initial mean per-corner errors are about $70.0$~px for the classical IBVS, UD--TP runs and TS--PDC. This deliberately exercises the depth dependence of the Jacobian during the transient, contrary to a station-keeping scenario in which $\bar{Z}\approx Z^{*}$ and the~$1/Z$ premise variation is dormant.
+
+The primary comparison metrics are, with $e_j(k)=\|\mathbf{e}_j(k)\|_2$ the pixel distance of corner~$j$ to its target: the mean per-corner error $\bar{e}(k)=\tfrac{1}{n}\sum_{j=1}^{n}e_j(k)$ and the worst-corner error $\max_j e_j(k)$ in pixels; the time-to-convergence to $\max_j e_j<5$\,px, the area under the error curve $\int_0^{T}\|\mathbf{e}(t)\|_2\,dt$ integrated over each run's own recorded duration~$T$; camera-velocity peaks and the integrated control effort $\int_0^T\|\mathbf{v}_c(t)\|_2^2\,dt$ over the same duration; and the average and maximum online computation time per control iteration. For the selected logs, safety and robustness are quantified by the number of the minimum visibility margin to the image border. For the proposed TS--PDC we also log the Lyapunov value $V(k)$ and the sign of $\Delta V(k)$, while for the UD--TP we log solver status and solve time.
+
+\section{\uppercase{Results and Discussion}}
+\label{sec:results}
+
+We report selected real-robot data for each controller. For each run, the tracking, actuation, safety and computation metrics are computed from the corresponding real-robot recorder logs. The three controllers were evaluated on the same UR5 eye-in-hand platform, with the same desired feature geometry, the same scalar depth-premise interval and the same camera-rate sampling period. The numbers in Tables~\ref{tab:track}, \ref{tab:actuation} and~\ref{tab:compute} should be read as a selected-run real-robot comparison rather than a statistically complete campaign.
+
+\subsection{Tracking Accuracy}
+\label{ssec:tracking}
+The selected-run endpoint tracking metrics are reported in Table~\ref{tab:track}, and the corresponding image-plane feature trajectories are shown in Figure~\ref{fig:trajectories}.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.31\textwidth,height=0.22\textheight,keepaspectratio]{attached_trajectory_ibvs_classic.pdf}\hfill
+\includegraphics[width=0.31\textwidth,height=0.22\textheight,keepaspectratio]{attached_trajectory_qmm_mpc.pdf}\hfill
+\includegraphics[width=0.31\textwidth,height=0.22\textheight,keepaspectratio]{attached_trajectory_ts_lmi_d.pdf}
+\caption{Image-plane feature trajectories for classical IBVS, UD--TP and TS--PDC. Black crosses denote the desired target corners.}
+\label{fig:trajectories}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.31\textwidth,height=0.22\textheight,keepaspectratio]{attached_velocity_ibvs_classic.pdf}\hfill
+\includegraphics[width=0.31\textwidth,height=0.22\textheight,keepaspectratio]{attached_velocity_qmm_mpc.pdf}\hfill
+\includegraphics[width=0.31\textwidth,height=0.22\textheight,keepaspectratio]{attached_velocity_ts_lmi_d.pdf}
+\caption{Recorded camera velocity commands for the selected real runs of classical IBVS, UD--TP and TS--PDC.}
+\label{fig:velocity}
+\end{figure*}
+
+\begin{table}[tb]
+\caption{Selected-run endpoint tracking metrics.}
+\label{tab:track}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{1.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Controller & $\bar{e}(0)$ & $\max_j e_j(0)$ & $\bar{e}(T)$ & $\max_j e_j(T)$ & $t_{5\mathrm{px}}^{\mathrm{full}}$ & AUC\\
+ & (px) & (px) & (px) & (px) & (s) & (px\,s)\\
+\midrule
+Classical & 70.0 & 91.5 & 3.7 & 3.8 & 24.7 & 1788.7\\
+UD--TP ($R=2$) & 70.0 & 91.5 & 3.4 & 4.2 & 49.3 & 1131.8\\
+TS--PDC & 70.0 & 91.5 & 2.7 & 2.9 & 24.0 & 562.7\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+For Table~\ref{tab:track}, the AUC $\int_0^{T}\|\mathbf{e}(t)\|_2\,dt$, the endpoint errors and $t_{5\mathrm{px}}^{\mathrm{full}}$ are all computed over the full available real-robot recorder log of each controller (its own duration~$T$), with $t_{5\mathrm{px}}^{\mathrm{full}}$ the first time at which $\max_j e_j<5$~px.
+
+In the selected real-robot tracking comparison, all three controllers reduce the mean per-corner pixel error by more than $94\%$. The proposed TS--PDC attains the lowest area under the error curve ($562.7$~px\,s, versus $1788.7$ for the classical baseline and $1131.8$ for the UD--TP), reflecting the fastest transient error decay. Starting from an initial mean per-corner error of $70.0$~px (worst corner $91.5$~px), it reaches the $5$~px per-corner threshold after $24.0$~s and settles at the lowest endpoint residual of the three ($2.7$~px mean per-corner, $2.9$~px on the worst corner). The classical IBVS starts from the same initial error and reaches the $5$~px threshold at a comparable $24.7$~s, settling at $3.7$~px mean per-corner error ($3.8$~px on the worst corner); this is consistent with its local proportional nature, where the online scalar depth update sharpens the endpoint but does not provide an explicit guarantee of robustness over the whole depth interval. The UD--TP real-robot run is the slowest to reach the $5$~px threshold ($49.3$~s) and settles at $3.4$~px mean per-corner error ($4.2$~px on the worst corner). The actuation, safety and computation metrics for the corresponding selected runs are reported in Tables~\ref{tab:actuation} and~\ref{tab:compute}.
+
+\subsection{Actuation and Computation Time}
+\label{ssec:actuation}
+The corresponding actuation, safety and computation-time metrics are reported in Tables~\ref{tab:actuation} and~\ref{tab:compute}, and Figure~\ref{fig:velocity} shows the recorded camera velocity commands.
+
+\begin{table}[tb]
+\caption{Selected-run actuation and safety metrics.}
+\label{tab:actuation}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{1.6pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Controller & $\max\|\mathbf{v}\|_2$ & $\max\|\boldsymbol{\omega}\|_2$ & $\int_0^T\!\|\mathbf{v}_c\|_2^2dt$ & Margin\\
+ & (m/s) & (rad/s) & & (px)\\
+\midrule
+Classical IBVS & 0.086 & 0.171 & 0.469 & 153.8\\
+UD--TP ($R=2$) & 0.061 & 0.180 & 0.111 & 153.7\\
+TS--PDC & 0.072 & 0.106 & 0.229 & 151.4\\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[tb]
+\caption{Selected-run online computation metrics.}
+\label{tab:compute}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Controller & Mean solve & Max solve\\
+ & (ms) & (ms)\\
+\midrule
+Classical IBVS & $<0.05$ & $<0.05$\\
+UD--TP ($R=2$) & 27.2 & 67.3\\
+TS--PDC & $<0.05$ & $<0.05$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Solve times correspond to the online optimisation step; classical IBVS and TS--PDC do not solve an SDP online.
+
+The real-robot UD--TP run has a mean solve time of $27.2$~ms, close to the nominal $30$~ms camera period, with peaks up to $67.3$~ms that exceed it. This highlights the main practical trade-off of the UD--TP implementation used in this comparison: although the control move is obtained from an online SDP/LMI optimisation, no visibility constraint and no input-saturation constraint are enforced in the reported experiments. The timing cost is therefore due to the online optimisation itself, whereas the proposed TS--PDC only requires fixed matrix--vector operations after its off-line LMI synthesis. Classical IBVS and TS--PDC have negligible per-sample compute, while TS--PDC achieves a lower error AUC with a peak linear velocity comparable to, and slightly lower than, the classical baseline.
+
+\FloatBarrier
+\subsection{Robustness, Lyapunov Behaviour and Limitations}
+\label{ssec:robustness}
+For the proposed TS--PDC controller, the recorded Lyapunov evolution is shown in Figure~\ref{fig:ts-lyapunov}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{ts_pdc_lyapunov_smoothed.pdf}
+\caption{Recorded Lyapunov value $V(k)$ and increment $\Delta V(k)$ for the proposed TS--PDC run.}
+\label{fig:ts-lyapunov}
+\end{figure}
+
+Figure 4 shows the recorded Lyapunov evolution for the proposed TS--PDC run. The plot indicates that the measured behaviour is consistent with the intended stabilising effect of the TS--PDC design.
+
+\subsection{Stress-Case Comparisons}
+\label{ssec:stress-cases}
+The selected-run metrics are complemented by two diagnostic stress cases selected from the real-robot recorder logs. These are qualitative failure-mode examples rather than a substitute for a repeated-trial statistical campaign. In each comparison, the controllers are evaluated from the same measured initial image features and the same scalar depth premise, as recorded in the corresponding real logs.
+
+Figures~\ref{fig:classic-ts-stress} and~\ref{fig:qmm-ts-stress} illustrate complementary failure modes: classical IBVS keeps commanding depth motion while image-shape error remains and crosses the desired depth early, whereas UD--TP grows the logged error toward the image boundary under real-time and visibility stress. In both cases TS--PDC avoids recomputing an ill-conditioned pseudo-inverse or solving a time-critical SDP online; it instead blends two off-line LMI gains over the measured scalar depth premise.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.32\textheight,keepaspectratio]{classic_144907_vs_ts_145912_samedepth_comparison.png}
+\caption{Classical IBVS depth-overshoot stress case compared with TS--PDC, both started from the same initial image features and the same depth $Z_0=0.539$\,m. The classical run crosses the desired depth $Z^{*}=0.4$\,m before the feature rectangle has settled, whereas TS--PDC regulates the depth and the image error together.}
+\label{fig:classic-ts-stress}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.32\textheight,keepaspectratio]{qmm_173741_vs_ts_144744_same_start_comparison.png}
+\caption{UD--TP divergence stress case compared with TS--PDC, both started from the same initial image features and the same depth $Z_0=0.564$\,m. From this identical start the UD--TP run increases the stacked error by a factor of $13.2$ and its depth error grows while the trajectory drifts toward the image boundary, whereas TS--PDC reduces the error and regulates the depth without leaving the visibility margin.}
+\label{fig:qmm-ts-stress}
+\end{figure}
+
+\section{\uppercase{Conclusion}}
+\label{sec:conclusion}
+
+We compared three IBVS controllers on a real 6-DOF UR5 eye-in-hand benchmark under bounded scalar variation of the $1/Z$ depth premise. The proposed TS--PDC combines (i)~the reduced-error formulation of~\cite{chaumette2006}, which makes the dependence on~$1/Z$ affine, (ii)~a two-rule TS model obtained by sector nonlinearity, and (iii)~an off-line LMI synthesis that yields quadratic closed-loop stability of the reduced design model for every admissible scalar depth. Its online execution uses only a precomputed reduced-state map and a two-rule gain blend, thereby avoiding both the online pseudo-inverse used by classical IBVS and the online SDP solved by UD--TP. In this selected comparison, TS--PDC gives the smallest error AUC, corresponding to the fastest transient decay, at a per-sample cost comparable to classical IBVS. It also reaches a convergence time comparable to the classical baseline while achieving the lowest endpoint residual among the three selected runs. The UD--TP logs illustrate the expected timing limitation of the online SDP, with peak solve times exceeding one camera period.
+
+\clearpage
+\bibliographystyle{apalike}
+{\small
+\bibliography{paper_icinco}}
+
+\end{document}

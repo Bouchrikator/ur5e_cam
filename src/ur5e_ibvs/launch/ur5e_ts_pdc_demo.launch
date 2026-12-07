@@ -1,0 +1,100 @@
+<!-- 
+  ur5e_ts_pdc_demo.launch
+  
+  Launch file for TRUE TS-PDC IBVS with LMI-Synthesized Controller Gains
+  
+  This uses controller gains K1, K2 that were synthesized using CVXPY to satisfy:
+    - LMI_1:  Sym(B1*M1) < 0  (diagonal term for close)
+    - LMI_2:  Sym(B2*M2) < 0  (diagonal term for far)  
+    - LMI_12: Sym(B1*M2 + B2*M1) < 0  (cross term)
+  
+  where B1=Le(Z_min), B2=Le(Z_max), and Ki = Mi * X^{-1}
+  
+  IMPORTANT: Z_min and Z_max MUST match the values used in LMI synthesis!
+  If you change them here, you need to re-run solve_ts_lmi_synthesis.py
+  
+  Usage:
+    roslaunch ur5e_ibvs ur5e_ts_pdc_demo.launch
+  
+  Author: TS-IBVS Project
+-->
+<launch>
+  <!-- ===== MoveIt Servo (velocity interface) ===== -->
+  <include file="$(find twist_to_joint_trajectory)/launch/twist_to_joint_trajectory.launch">
+  </include>
+
+  <!-- ===== TS-PDC IBVS Node (LMI-Synthesized Gains) ===== -->
+  <node pkg="ur5e_ibvs" type="ur5e_ts_pdc_node" name="ur5e_ts_pdc_ibvs" output="screen">
+    <!-- Camera parameters (same as gazebo wrist camera) -->
+    <param name="image_topic" value="/myur5e/wrist_camera/wrist_image_raw"/>
+    <param name="cam_px" value="554.254691191187"/>
+    <param name="cam_py" value="554.254691191187"/>
+    <param name="cam_u0" value="320.5"/>
+    <param name="cam_v0" value="240.5"/>
+    
+    <!-- Target parameters -->
+    <param name="cube_size" value="0.05"/>
+    <param name="desired_Z" value="0.4"/>
+    
+    <!-- =========================================================
+         TS-PDC Parameters
+         CRITICAL: These MUST match the values used in LMI synthesis!
+         
+         The gains K1, K2 hard-coded in the node were synthesized for:
+           Z_min = 0.2m  (close vertex)  ratio 5:1
+           Z_max = 1.0m  (far vertex)
+         
+         All 3 LMIs satisfied (CVXPY SCS eps=1e-5):
+           LMI_1  max eigenvalue: -4.47e-22 OK
+           LMI_2  max eigenvalue: -1.32e-21 OK
+           LMI_12 max eigenvalue: -7.57e-21 OK
+         
+         If you want different Z bounds, re-run:
+           python3 solve_ts_lmi_synthesis.py
+         with the new values, then update K1_, K2_ in the C++ code.
+         ========================================================= -->
+    <param name="Z_min" value="0.2"/>
+    <param name="Z_max" value="1.0"/>
+    
+    <!-- Gain scale factor (multiplies K1, K2 uniformly)
+         This can be adjusted without re-running LMI synthesis.
+         Larger = faster convergence but more aggressive
+         Smaller = slower but smoother -->
+    <param name="gain_scale" value="1.0"/>
+    
+    <!-- Velocity limits -->
+    <param name="max_linear_vel" value="0.1"/>
+    <param name="max_angular_vel" value="0.3"/>
+    
+    <!-- Convergence threshold (error norm) -->
+    <param name="error_threshold" value="0.009"/>
+    
+    <!-- MoveIt Servo interface -->
+    <param name="servo_topic" value="/servo_server/delta_twist_cmds"/>
+    <param name="command_frame" value="d435_color_optical_frame"/>
+    
+    <!-- HSV thresholds for red cube detection -->
+    <param name="h_low1" value="0"/>
+    <param name="h_high1" value="10"/>
+    <param name="h_low2" value="170"/>
+    <param name="h_high2" value="179"/>
+    <param name="s_min" value="100"/>
+    <param name="v_min" value="100"/>
+    <param name="min_area" value="100"/>
+    
+    <!-- Target tracking -->
+    <param name="max_lost_frames" value="10"/>
+    <param name="edge_margin" value="50.0"/>
+    
+    <!-- Depth stress test (for robustness testing)
+         Z_used = depth_scale * Z_estimated + depth_bias
+         Set to 1.0/0.0 for normal operation -->
+    <param name="depth_scale" value="1.0"/>
+    <param name="depth_bias" value="0.0"/>
+  </node>
+
+  <!-- ===== Visualization (optional) ===== -->
+  <node pkg="rqt_image_view" type="rqt_image_view" name="ts_pdc_viz"
+        args="/ts_pdc_ibvs/visualization" output="screen"/>
+
+</launch>

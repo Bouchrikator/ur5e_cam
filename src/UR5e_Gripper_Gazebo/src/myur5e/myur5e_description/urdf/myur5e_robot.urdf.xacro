@@ -1,6 +1,19 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="myur5e" >
 
+  <!-- ========================================================= -->
+  <!-- CAMERA MODE: "wrist" (default) or "workspace"             -->
+  <!--   wrist     = eye-in-hand D435 on end-effector (original) -->
+  <!--   workspace = fixed oblique camera above the table         -->
+  <!-- Both the wrist camera and workspace camera can coexist;    -->
+  <!-- this flag controls whether the workspace camera is added.  -->
+  <!-- ========================================================= -->
+  <xacro:arg name="camera_mode" default="wrist"/>
+  <xacro:property name="cam_mode" value="$(arg camera_mode)"/>
+
+  <!-- Cable: attach a flexible cable to the gripper (default: off) -->
+  <xacro:arg name="cable" default="false"/>
+
   <!-- common stuff -->
   <xacro:include filename="$(find ur_e_description)/urdf/common.gazebo.xacro" />
 
@@ -38,6 +51,30 @@
   <xacro:robotiq_85_gripper prefix="" parent="wrist_attach" >
     <origin xyz="${wrist_length} 0 0" rpy="0 0 0"/>
   </xacro:robotiq_85_gripper>
+
+  <!-- =========================================================== -->
+  <!-- GREEN MARKER on gripper for eye-to-hand visual servoing      -->
+  <!-- Bright green plate visible from the overview camera           -->
+  <!-- =========================================================== -->
+  <link name="ee_marker_link">
+    <visual>
+      <geometry>
+        <box size="0.05 0.05 0.005"/>
+      </geometry>
+      <material name="bright_green">
+        <color rgba="0.0 1.0 0.0 1.0"/>
+      </material>
+    </visual>
+  </link>
+  <joint name="ee_marker_joint" type="fixed">
+    <parent link="gripper_base_link"/>
+    <child link="ee_marker_link"/>
+    <!-- Sits on top of gripper base, facing up -->
+    <origin xyz="0.0 0.0 0.04" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="ee_marker_link">
+    <material>Gazebo/Green</material>
+  </gazebo>
   
 
   <!-- pedestal -->
@@ -46,7 +83,12 @@
   <!-- table -->
   <xacro:include filename="$(find myur5e_description)/urdf/objects/mytable.urdf.xacro" />
 
-  <!-- overview camera -->
+  <!-- =========================================================== -->
+  <!-- OLD WRIST CAMERA CONFIG (eye-in-hand) — always included     -->
+  <!-- The D435 on ee_link + gripper above are the original setup.  -->
+  <!-- =========================================================== -->
+
+  <!-- overview camera (monitoring, always present) -->
   <xacro:include filename="$(find myur5e_description)/urdf/my_overview_camera.urdf.xacro" />
   
   <link name="world" />
@@ -74,8 +116,32 @@
   <joint name="table_to_overcamera" type="fixed">
     <parent link="mytable"/>
     <child link="overcamera_link"/>
-    <origin xyz="0.6 0.0 0.3" rpy="${pi} ${4*pi/5} 0"/>
+    <!-- Closer to workspace for better TS blending (Z ~ 0.6m) -->
+    <origin xyz="0.55 0.0 0.60" rpy="${pi} ${4*pi/5} 0"/>
   </joint>
+
+  <!-- =========================================================== -->
+  <!-- WORKSPACE CAMERA (fixed oblique view of table)               -->
+  <!-- Always present — switch topic in your code to use it.        -->
+  <!-- Topic    : /myur5e/workspace_camera/workspace_image_raw       -->
+  <!-- Position : (0.45, -0.85, 1.55) in world frame                -->
+  <!-- Aimed at : table center (0.60, 0.0, 0.725), 46° from vertical-->
+  <!-- =========================================================== -->
+  <xacro:include filename="$(find myur5e_description)/urdf/workspace_camera.urdf.xacro" />
+  <joint name="world_to_workspace_camera" type="fixed">
+    <parent link="world"/>
+    <child link="workspace_camera_link"/>
+    <origin xyz="0.45 -0.85 1.55" rpy="0 0.7643 1.3959"/>
+  </joint>
+
   <xacro:include filename="$(find myur5e_description)/urdf/gzplugin_grasp_fix.urdf.xacro"/>
   <xacro:gzplugin_grasp_fix/>
+
+  <!-- =========================================================== -->
+  <!-- FLEXIBLE CABLE attached to gripper (opt-in via cable:=true)  -->
+  <!-- 30-segment chain (~0.48 m) hanging from between fingertips   -->
+  <!-- =========================================================== -->
+  <xacro:if value="$(arg cable)">
+    <!-- Cable is spawned as a separate model in the launch file -->
+  </xacro:if>
 </robot>

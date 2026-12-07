@@ -1,0 +1,139 @@
+<launch>
+  <!-- 
+    DISCRETE-TIME TS-PDC IBVS with LMI-Designed Gains (Chaumette Reduced Error)
+    
+    This node implements provably stable visual servoing using:
+    - Chaumette's reduced error: x = L_hat^+ @ e ∈ R^6 (from 8D feature error)
+    - Takagi-Sugeno fuzzy model with 2 rules (far/close depth vertices)
+    - Parallel Distributed Compensation (PDC) control law
+    - DISCRETE-TIME LMI stability: G_ii^T P G_ii - P < 0
+    
+    Discrete model: x(k+1) = x(k) + Ts * B(Z) * u(k)
+    Control law: u(k) = -(h_far*F1 + h_close*F2) @ x(k)
+    Stability: eigenvalues of I - Ts*B*F inside unit circle (|λ| < 1)
+  -->
+
+  <!-- =========================================== -->
+  <!-- CAMERA MODE SWITCH                          -->
+  <!-- =========================================== -->
+  <arg name="camera_mode" default="wrist" />
+
+  <!-- =========================================== -->
+  <!-- TOPIC CONFIGURATION (auto-switches with camera_mode) -->
+  <!-- =========================================== -->
+  <arg name="image_topic"   default="/myur5e/wrist_camera/wrist_image_raw" />
+  <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
+  <arg name="command_frame" default="d435_color_optical_frame" />
+
+  <!-- =========================================== -->
+  <!-- TWIST-TO-JOINT BRIDGE -->
+  <!-- =========================================== -->
+  <arg name="start_twist_bridge" default="true" />
+  <arg name="bridge_dt"          default="0.05" />
+  <arg name="bridge_vel_scale"   default="1.0" />
+  <arg name="bridge_enabled"     default="true" />
+  <arg name="bridge_damping"     default="0.1" />
+  <arg name="joint_limit_margin" default="0.25" />
+  <arg name="null_space_gain"    default="0.8" />
+
+  <group if="$(arg start_twist_bridge)">
+    <node pkg="twist_to_joint_trajectory"
+          type="twist_to_joint_trajectory_node"
+          name="twist_to_joint_trajectory"
+          output="screen">
+      <param name="servo_topic"            value="$(arg servo_topic)" />
+      <param name="joint_trajectory_topic" value="/myur5e_arm_controller/command" />
+      <param name="dt"                     value="$(arg bridge_dt)" />
+      <param name="vel_scale"              value="$(arg bridge_vel_scale)" />
+      <param name="enabled"                value="$(arg bridge_enabled)" />
+      <param name="damping"                value="$(arg bridge_damping)" />
+      <param name="joint_limit_margin"     value="$(arg joint_limit_margin)" />
+      <param name="null_space_gain"        value="$(arg null_space_gain)" />
+      <param name="base_link"              value="base_link" />
+      <param name="tip_link"               value="wrist_3_link" />
+    </node>
+  </group>
+
+  <!-- =========================================== -->
+  <!-- DISCRETE-TIME TS-PDC-LMI IBVS NODE -->
+  <!-- =========================================== -->
+  <node pkg="ur5e_ibvs"
+        type="ur5e_ts_ibvs_lmi_discrete_node"
+        name="ur5e_ts_ibvs_lmi_discrete"
+        output="screen">
+    
+    <!-- Topics -->
+    <param name="image_topic"   value="$(arg image_topic)" />
+    <param name="servo_topic"   value="$(arg servo_topic)" />
+    <param name="command_frame" value="$(arg command_frame)" />
+
+    <!-- Camera intrinsics (D435 wrist camera) -->
+    <param name="cam_px" value="554.254691191187" />
+    <param name="cam_py" value="554.254691191187" />
+    <param name="cam_u0" value="320.5" />
+    <param name="cam_v0" value="240.5" />
+
+    <!-- Target parameters -->
+    <param name="cube_size" value="0.05" />        <!-- 5cm cube -->
+    <param name="desired_Z" value="0.4" />         <!-- Desired distance to target -->
+    <param name="error_threshold" value="0.005" /> <!-- Convergence threshold on ||x|| -->
+    
+    <!-- =========================================== -->
+    <!-- TS-PDC DEPTH PARAMETERS -->
+    <!-- =========================================== -->
+    <!-- Z0: Nominal depth for computing constant L_hat = L_e(s*, Z0) -->
+    <param name="Z0" value="0.5" />
+    
+    <!-- Depth range for TS modeling (premise variable bounds) -->
+    <param name="Z_min" value="0.2" />   <!-- Close vertex: higher gain -->
+    <param name="Z_max" value="1.0" />   <!-- Far vertex: lower gain -->
+    
+    <!-- =========================================== -->
+    <!-- DISCRETE-TIME SAMPLING PERIOD -->
+    <!-- =========================================== -->
+    <!-- Ts: Sampling period for discrete-time model x(k+1) = x(k) + Ts*B*u(k) -->
+    <!-- Must match the actual control loop rate (~30Hz -> 0.033s) -->
+    <param name="Ts" value="0.033" />
+    
+    <!-- =========================================== -->
+    <!-- LMI GAINS FILE (optional) -->
+    <!-- =========================================== -->
+    <!-- Path to YAML file with pre-computed discrete LMI gains (F1, F2, P) -->
+    <!-- If empty or not found, uses default diagonal gains (not optimal) -->
+    <!-- Run solve_ts_pdc_lmi_discrete.py to generate this file -->
+    <param name="gains_file" value="$(find ur5e_ibvs)/config/ts_pdc_lmi_discrete_gains.yaml" />
+    
+    <!-- =========================================== -->
+    <!-- VELOCITY LIMITS -->
+    <!-- =========================================== -->
+    <param name="max_linear_vel" value="0.1" />
+    <param name="max_angular_vel" value="0.3" />
+
+    <!-- =========================================== -->
+    <!-- TARGET TRACKING PARAMETERS -->
+    <!-- =========================================== -->
+    <param name="max_lost_frames" value="10" />
+    <param name="edge_margin" value="50.0" />
+
+    <!-- =========================================== -->
+    <!-- HSV RED DETECTION THRESHOLDS -->
+    <!-- =========================================== -->
+    <param name="h_low1"  value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2"  value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min"   value="100" />
+    <param name="v_min"   value="100" />
+    <param name=\"min_area\" value=\"100.0\" />
+
+  </node>
+
+  <!-- =========================================== -->
+  <!-- VISUALIZATION (optional) -->
+  <!-- =========================================== -->
+  <!-- 
+  <node pkg="rqt_image_view" type="rqt_image_view" name="viz_viewer"
+        args="/ts_ibvs_lmi_discrete/visualization" />
+  -->
+
+</launch>

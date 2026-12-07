@@ -1,0 +1,12 @@
+# AprilTag on the robot end-effector for hand-eye calibration
+# Measure the outer black square edge length in meters and set below
+
+standalone_tags:
+  [
+    {id: 0, size: 0.105},
+    {id: 468, size: 0.105}
+  ]
+
+tag_bundles:
+  [
+  ]

@@ -1,0 +1,22 @@
+{
+  "ibvs_classic": {
+    "n": 1.0,
+    "success_rate_percent": 100.0,
+    "final_max_point_error_px_mean": 3.0771200768335527,
+    "final_max_point_error_px_std": 0.0,
+    "time_to_convergence_s_mean": 27.087828000000002,
+    "time_to_convergence_s_std": 0.0,
+    "error_auc_px_s_mean": 1807.0911822326352,
+    "error_auc_px_s_std": 0.0,
+    "control_effort_mean": 0.46875589536899687,
+    "control_effort_std": 0.0,
+    "saturation_percent_mean": 65.60077519379846,
+    "saturation_percent_std": 0.0,
+    "min_visibility_margin_px_mean": 153.764862,
+    "min_visibility_margin_px_std": 0.0,
+    "mean_solve_time_ms_mean": 0.0,
+    "mean_solve_time_ms_std": 0.0,
+    "max_solve_time_ms_mean": 0.0,
+    "max_solve_time_ms_std": 0.0
+  }
+}

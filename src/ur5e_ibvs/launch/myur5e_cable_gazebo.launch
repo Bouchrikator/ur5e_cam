@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<!--
+  Launch UR5e + Robotiq gripper + flexible cable in Gazebo.
+
+  The cable is attached to the gripper as part of the robot URDF.
+  After launch, run:
+    rosrun ur5e_ibvs move_to_cable_pose.py
+  to move the arm to a pose suitable for cable manipulation.
+
+  Usage:
+    roslaunch ur5e_ibvs myur5e_cable_gazebo.launch
+-->
+<launch>
+  <arg name="paused"   default="false"/>
+  <arg name="gui"      default="true"/>
+  <arg name="headless"  default="false"/>
+  <arg name="camera_mode" default="wrist"/>
+
+  <!-- ========== 1. Start Gazebo (cable-tuned physics) ========== -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="world_name"   value="$(find myur5e_gazebo)/worlds/cable.world"/>
+    <arg name="paused"       value="$(arg paused)"/>
+    <arg name="gui"          value="$(arg gui)"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="headless"     value="$(arg headless)"/>
+  </include>
+
+  <!-- ========== 2. Upload robot URDF (no cable) ========== -->
+  <param name="robot_description"
+         command="$(find xacro)/xacro --inorder
+                  '$(find myur5e_description)/urdf/myur5e_robot.urdf.xacro'
+                  camera_mode:=$(arg camera_mode)
+                  cable:=false"/>
+
+  <!-- ========== 3. Spawn robot model ========== -->
+  <node name="spawn_gazebo_model" pkg="gazebo_ros" type="spawn_model"
+        args="-urdf -param robot_description -model robot"
+        respawn="false" output="screen"/>
+
+  <!-- ========== 4. Controllers ========== -->
+  <include file="$(find myur5e_gazebo)/launch/myur5e_controllers.launch"/>
+
+  <!-- ========== 5. Standalone cable model ========== -->
+  <!-- Green sphere fixed on the table edge, cable hangs from it -->
+  <param name="cable_description"
+         command="$(find xacro)/xacro --inorder
+                  '$(find ur5e_ibvs)/urdf/cable_standalone.urdf.xacro'"/>
+  <node name="spawn_cable" pkg="gazebo_ros" type="spawn_model"
+        args="-urdf -param cable_description -model cable"
+        respawn="false" output="screen"/>
+
+  <!-- ========== 5. Invisible collision table (separate model) ========== -->
+  <!-- The cable and the visual table are both inside the "robot" model,
+       so Gazebo won't check collisions between them.  This spawns a
+       separate static model at the same position so cable segments
+       properly collide with the table surface. -->
+  <node name="spawn_collision_table" pkg="gazebo_ros" type="spawn_model"
+        args="-sdf -file $(find ur5e_ibvs)/models/cable_collision_table.sdf
+              -model cable_collision_table
+              -x 0.7 -y 0.0 -z 0.7"
+        respawn="false" output="screen"/>
+</launch>

@@ -3,7 +3,7 @@
 
 standalone_tags:
   - id: 0
-    size: 0.05  # 5cm tag
+    size: 0.105  # 10.5cm tag
     name: "target_tag"
   - id: 1
     size: 0.05

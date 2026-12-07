@@ -1,0 +1,12 @@
+path,flags,zerr0,zerrf,zerrmax,zmaxratio,tmax,z_at_max,fe0,fef,vzmin,vzmax,maxqd,png
+runs/recorder_ibvs_classic_20260602_141310.csv,Z_TRANSIENT_AWAY,0.101067,0.05509,0.142327,1.40824,3.36231,0.542327,123.582,95.8297,-0.009096,0.05614,0.290229,analysis_bad_runs_trajectories/ibvs_classic_20260602_zcheck_runs_recorder_ibvs_classic_20260602_141310.png
+runs/recorder_ibvs_classic_20260602_141025.csv,Z_TRANSIENT_AWAY;HIGH_VZ;HIGH_QD,0.139625,0.086384,0.192526,1.37888,1.36371,0.592526,155.938,103.1,-0.146379,0.246377,0.56384,analysis_bad_runs_trajectories/ibvs_classic_20260602_zcheck_runs_recorder_ibvs_classic_20260602_141025.png
+runs/recorder_ibvs_classic_20260602_141704.csv,Z_TRANSIENT_AWAY,0.139395,0.052474,0.191183,1.37152,1.7656,0.591183,149.75,99.5255,-0.042539,0.082808,0.350361,analysis_bad_runs_trajectories/ibvs_classic_20260602_zcheck_runs_recorder_ibvs_classic_20260602_141704.png
+runs/recorder_ibvs_classic_20260602_143259.csv,Z_TRANSIENT_AWAY;HIGH_VZ,0.139677,0.049032,0.18086,1.29484,2.03444,0.58086,150.107,105.706,-0.064127,0.143388,0.383674,analysis_bad_runs_trajectories/ibvs_classic_20260602_zcheck_runs_recorder_ibvs_classic_20260602_143259.png
+runs/recorder_ibvs_classic_20260602_140907.csv,HIGH_VZ;HIGH_QD,0.139232,0.05691,0.159626,1.14647,1.38266,0.559626,162.875,101.047,-0.181977,0.263908,0.583271,analysis_bad_runs_trajectories/ibvs_classic_20260602_zcheck_runs_recorder_ibvs_classic_20260602_140907.png
+runs/recorder_ibvs_classic_20260602_144836.csv,,0.139206,0.020284,0.141176,1.01415,0.130528,0.541176,143.799,30.2823,0.010864,0.061268,0.063349,
+runs/recorder_ibvs_classic_20260602_144836_completed.csv,,0.139206,0.000113,0.141176,1.01415,0.130528,0.541176,143.799,5.44576,-0.001841,0.061268,0.063349,
+runs/recorder_ibvs_classic_20260602_141157.csv,HIGH_VZ,0.141765,0.000689,0.143689,1.01357,0.096219,0.543689,151.848,116.638,-0.054411,0.135161,0.390475,analysis_bad_runs_trajectories/ibvs_classic_20260602_zcheck_runs_recorder_ibvs_classic_20260602_141157.png
+runs/recorder_ibvs_classic_20260602_144616.csv,,0.102865,0.030744,0.103915,1.01021,0.114739,0.503915,80.4658,14.8292,0.001127,0.048737,0.090265,
+runs/recorder_ibvs_classic_20260602_144907.csv,,0.139485,0.044327,0.140211,1.0052,0.063608,0.540211,144.014,43.7927,0.012768,0.097937,0.065626,
+runs/recorder_ibvs_classic_20260602_140109.csv,HIGH_VZ,0.103245,0.003025,0.103653,1.00395,0.014569,0.503653,160.203,18.1976,0.001711,0.167412,0.118871,analysis_bad_runs_trajectories/ibvs_classic_20260602_zcheck_runs_recorder_ibvs_classic_20260602_140109.png

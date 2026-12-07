@@ -1,0 +1,149 @@
+<launch>
+  <!--
+    REAL UR5 + RealSense D435 + TS-PDC IBVS LMI Discrete Controller
+    using moveit_servo as the IK bridge (instead of twist_to_joint_trajectory).
+
+    Prerequisites (in separate terminals BEFORE this file):
+      Terminal 1: bash scripts/boot_ur5_real.sh             (driver + RealSense)
+      Terminal 2: roslaunch ur5_moveit_config moveit_planning_execution.launch
+                  (loads /robot_description_semantic that moveit_servo needs)
+                  + press Play on the External Control program on the pendant
+
+    Usage:
+      bash scripts/run_ibvs_real.sh (with the servo flag) and gain 15
+  -->
+
+  <param name="/use_sim_time" value="false" />
+
+  <!-- =========================================== -->
+  <!-- STATIC TF: tool0 -> camera_color_optical_frame                    -->
+  <!--                                                                   -->
+  <!-- Same as the twist_to_joint_trajectory launch. The RealSense       -->
+  <!-- driver publishes the camera_link / camera_depth_* chain in its    -->
+  <!-- own orphan tree. We attach it to the robot tree by publishing     -->
+  <!-- tool0 -> camera_color_optical_frame DIRECTLY.                     -->
+  <!-- =========================================== -->
+  <arg name="mount_x"     default="0.0" />
+  <arg name="mount_y"     default="0.0" />
+  <arg name="mount_z"     default="0.0" />
+  <arg name="mount_roll"  default="0.0" />
+  <arg name="mount_pitch" default="0.0" />
+  <arg name="mount_yaw"   default="0.0" />
+
+  <node pkg="tf2_ros" type="static_transform_publisher"
+        name="tool0_to_camera_color_optical_frame"
+        args="$(arg mount_x) $(arg mount_y) $(arg mount_z)
+              $(arg mount_yaw) $(arg mount_pitch) $(arg mount_roll)
+              tool0 camera_color_optical_frame" />
+
+  <!-- =========================================== -->
+  <!-- moveit_servo (replaces twist_to_joint_trajectory)                  -->
+  <!--                                                                   -->
+  <!-- Subscribes to /servo_server/delta_twist_cmds (the IBVS publishes  -->
+  <!-- there) and writes JointTrajectory to                              -->
+  <!-- /scaled_pos_joint_traj_controller/command.                        -->
+  <!--                                                                   -->
+  <!-- Runtime tunables (forwarded from run_ibvs_real.sh):               -->
+  <!--   servo_publish_period       (default 0.01s, i.e. 100 Hz loop)    -->
+  <!--   servo_lpf                  (low-pass coefficient, larger=smoother) -->
+  <!-- =========================================== -->
+  <arg name="servo_config"
+       default="$(find ur5e_ibvs)/config/moveit_servo_ur5_real.yaml" />
+  <arg name="servo_publish_period" default="0.01" />
+  <arg name="servo_lpf"            default="2.0" />
+  <arg name="camera_name"          default="camera" />
+
+  <node name="servo_server" pkg="moveit_servo" type="servo_server" output="screen">
+    <rosparam command="load" file="$(arg servo_config)" />
+    <param name="publish_period"        value="$(arg servo_publish_period)" />
+    <param name="low_pass_filter_coeff" value="$(arg servo_lpf)" />
+  </node>
+
+  <!-- =========================================== -->
+  <!-- DISCRETE-TIME TS-PDC-LMI IBVS NODE          -->
+  <!-- (identical to ur5e_real_ts_ibvs_lmi_discrete.launch)              -->
+  <!-- =========================================== -->
+  <arg name="max_linear_vel"  default="0.02" />
+  <arg name="max_angular_vel" default="0.05" />
+  <arg name="gain_scale"      default="1.0" />
+
+  <arg name="cube_size_x" default="0.075" />
+  <arg name="cube_size_y" default="0.06" />
+  <arg name="depth_topic" default="/$(arg camera_name)/aligned_depth_to_color/image_raw" />
+  <arg name="use_depth_for_Z" default="true" />
+  <arg name="record_data" default="true" />
+  <arg name="record_csv" default="" />
+
+  <node pkg="ur5e_ibvs"
+        type="ur5e_ts_ibvs_lmi_discrete_node"
+        name="ur5e_ts_ibvs_lmi_discrete"
+        output="screen">
+
+    <param name="image_topic"   value="/$(arg camera_name)/color/image_raw" />
+    <param name="servo_topic"   value="/servo_server/delta_twist_cmds" />
+    <param name="command_frame" value="camera_color_optical_frame" />
+    <!-- moveit_servo requires header.frame_id to be a URDF link, so the IBVS
+         node rotates the camera-frame twist into tool0 via the static TF
+         before publishing. -->
+    <param name="output_frame"  value="tool0" />
+
+    <!-- Pull intrinsics from the RealSense CameraInfo. The cam_* params below
+         are only used as a fallback if the topic doesn't publish in time. -->
+    <param name="camera_info_topic" value="/$(arg camera_name)/color/camera_info" />
+    <param name="camera_info_timeout" value="5.0" />
+
+    <!-- Camera intrinsics (RealSense D435 fallback @ 640x480) -->
+    <param name="cam_px" value="615.0" />
+    <param name="cam_py" value="615.0" />
+    <param name="cam_u0" value="320.0" />
+    <param name="cam_v0" value="240.0" />
+
+    <param name="cube_size"       value="0.05" />
+    <param name="cube_size_x"     value="$(arg cube_size_x)" />
+    <param name="cube_size_y"     value="$(arg cube_size_y)" />
+    <param name="desired_Z"       value="0.4" />
+    <param name="error_threshold" value="0.01" />
+    <param name="convergence_frames" value="2" />
+
+    <!-- D435 depth stream override (centroid-pixel median patch) -->
+    <param name="depth_topic"     value="$(arg depth_topic)" />
+    <param name="use_depth_for_Z" value="$(arg use_depth_for_Z)" />
+    <param name="depth_window"    value="4" />
+    <param name="depth_min"       value="0.05" />
+    <param name="depth_max"       value="5.0" />
+
+    <!-- Comparison recorder -->
+    <param name="record_data"      value="$(arg record_data)" />
+    <param name="record_csv"       value="$(arg record_csv)" />
+    <param name="record_base_link" value="base_link" />
+    <param name="record_ee_link"   value="tool0" />
+
+    <param name="Z0"    value="0.5" />
+    <param name="Z_min" value="0.2" />
+    <param name="Z_max" value="1.0" />
+
+    <param name="Ts" value="0.033" />
+
+    <param name="gains_file"
+           value="$(find ur5e_ibvs)/config/ts_pdc_lmi_discrete_gains.yaml" />
+
+    <param name="max_linear_vel"  value="$(arg max_linear_vel)" />
+    <param name="max_angular_vel" value="$(arg max_angular_vel)" />
+    <param name="gain_scale"      value="$(arg gain_scale)" />
+
+    <param name="max_lost_frames" value="5" />
+    <param name="edge_margin"     value="50.0" />
+
+    <param name="h_low1"  value="0" />
+    <param name="h_high1" value="10" />
+    <param name="h_low2"  value="170" />
+    <param name="h_high2" value="179" />
+    <param name="s_min"   value="100" />
+    <param name="v_min"   value="100" />
+    <param name="min_area" value="100.0" />
+  </node>
+
+  <node pkg="rqt_image_view" type="rqt_image_view" name="ibvs_viz"
+        args="/ts_ibvs_lmi_discrete/visualization" />
+
+</launch>

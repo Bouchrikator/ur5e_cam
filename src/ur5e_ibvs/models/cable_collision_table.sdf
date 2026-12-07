@@ -1,0 +1,46 @@
+<?xml version="1.0" ?>
+<!--
+  Invisible collision-only table.  Spawned as a SEPARATE Gazebo model so that
+  cable segments (which belong to the "robot" model) can collide with it.
+  Gazebo does not check collisions between links of the same model unless
+  selfCollide is on, which causes adjacent cable links to explode.
+  This workaround gives us cable-table collision without selfCollide.
+
+  Position must match the visual table in myur5e_robot.urdf.xacro:
+    origin = (0.7, 0.0, 0.7)   table_height
+    box    = 1.2 x 2.0 x 0.05  table_xlength x table_ylength x table_zlength
+-->
+<sdf version="1.5">
+  <model name="cable_collision_table">
+    <static>true</static>
+    <link name="table_link">
+      <!-- No visual — the URDF table already provides the graphics -->
+      <collision name="table_collision">
+        <!-- Raise collision surface 5mm above visual table so cable
+             visually rests ON the table rather than appearing to sink -->
+        <pose>0 0 0.005 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>1.2 2.0 0.05</size>
+          </box>
+        </geometry>
+        <surface>
+          <friction>
+            <ode>
+              <mu>1.0</mu>
+              <mu2>1.0</mu2>
+            </ode>
+          </friction>
+          <contact>
+            <ode>
+              <kp>10000000</kp>
+              <kd>1000</kd>
+              <max_vel>0.1</max_vel>
+              <min_depth>0.001</min_depth>
+            </ode>
+          </contact>
+        </surface>
+      </collision>
+    </link>
+  </model>
+</sdf>

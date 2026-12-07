@@ -1,0 +1,6 @@
+method,path,duration,e0,ef,ratio,max_per_corner_final,Z0,Zf,Z_des,Zerr0,Zerrf,Zerr_max,V0,Vf,dV_negative_percent
+Classic IBVS 144907,runs/recorder_ibvs_classic_20260602_144907.csv,22.6171,144.014,43.7927,0.304085,28.0326,0.539485,0.355673,0.4,0.139485,0.044327,0.140211,0.028463,0.002615,
+TS-LMI-D 145912,recorder_ts_lmi_d_20260602_145912.csv,42.5255,143.926,8.72425,0.0606164,5.78582,0.572,0.418,0.4,0.172,0.018,0.173,0.053017,0.000292,71.6301
+start_match,,,,,,,,,,,,,,,
+start_RMS_px,0.838021
+max_start_corner_diff_px,1.10569

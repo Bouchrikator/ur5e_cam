@@ -24,6 +24,14 @@
     </inertial>
   </link>
 
+  <!-- Optical frame for the overview camera (Z-forward, X-right, Y-down) -->
+  <joint name="overcamera_optical_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    <parent link="overcamera_link"/>
+    <child link="overcamera_optical_frame"/>
+  </joint>
+  <link name="overcamera_optical_frame"/>
+
   <!-- camera -->
   <gazebo reference="overcamera_link">
     <material>Gazebo/Red</material>
@@ -43,9 +51,6 @@
         </clip>
         <noise>
           <type>gaussian</type>
-          <!-- Noise is sampled independently per pixel on each frame.
-              That pixel's noise value is added to each of its color
-              channels, which at that point lie in the range [0,1]. -->
           <mean>0.0</mean>
           <stddev>0.007</stddev>
         </noise>
@@ -56,7 +61,7 @@
         <cameraName>myur5e/overview</cameraName>
         <imageTopicName>overview_image_raw</imageTopicName>
         <cameraInfoTopicName>overview_camera_info</cameraInfoTopicName>
-        <frameName>camera_link</frameName>
+        <frameName>overcamera_optical_frame</frameName>
         <hackBaseline>0.07</hackBaseline>
         <distortionK1>0.0</distortionK1>
         <distortionK2>0.0</distortionK2>

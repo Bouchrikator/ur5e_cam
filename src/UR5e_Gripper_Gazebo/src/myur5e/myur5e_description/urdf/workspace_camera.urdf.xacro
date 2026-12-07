@@ -1,0 +1,100 @@
+<?xml version="1.0"?>
+<!--
+  NEW WORKSPACE CAMERA CONFIG
+  
+  Fixed camera for oblique workspace/tabletop view.
+  Designed for IBVS / manipulation monitoring with:
+    - 46° angle from table normal (vertical)
+    - Offset to the left of the robot to reduce arm occlusion
+    - Clear view of the manipulation zone on the table
+  
+  Position (world frame): x=0.45, y=-0.85, z=1.55
+  Target:  table manipulation center ~ (0.60, 0.0, 0.725)
+  Distance to target: ~1.19 m
+  Viewing angle: 46° from vertical
+  Azimuth: ~80° from robot +X axis (from the left side)
+  
+  Topics published:
+    /myur5e/workspace_camera/workspace_image_raw
+    /myur5e/workspace_camera/workspace_camera_info
+  
+  Frame: workspace_camera_link / workspace_camera_optical_frame
+  
+  To enable: pass camera_mode:=workspace to the launch / xacro.
+  To revert: pass camera_mode:=wrist (default).
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="workspace_camera">
+
+  <xacro:property name="ws_camera_size" value="0.05" />
+
+  <!-- Workspace Camera Link -->
+  <link name="workspace_camera_link">
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${ws_camera_size} ${ws_camera_size} ${ws_camera_size}"/>
+      </geometry>
+    </collision>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${ws_camera_size} ${ws_camera_size} ${ws_camera_size}"/>
+      </geometry>
+    </visual>
+    <inertial>
+      <mass value="1e-5"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+    </inertial>
+  </link>
+
+  <!-- Optical frame (Z-forward, X-right, Y-down) for ROS vision conventions -->
+  <joint name="workspace_camera_optical_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+    <parent link="workspace_camera_link"/>
+    <child link="workspace_camera_optical_frame"/>
+  </joint>
+  <link name="workspace_camera_optical_frame"/>
+
+  <!-- Gazebo camera sensor -->
+  <gazebo reference="workspace_camera_link">
+    <material>Gazebo/Blue</material>
+    <static>true</static>
+    <sensor type="camera" name="workspace_camera">
+      <update_rate>20.0</update_rate>
+      <camera name="workspace_cam">
+        <!-- ~69° HFOV, matching D435 RGB for calibration consistency -->
+        <horizontal_fov>1.2</horizontal_fov>
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.05</near>
+          <far>10</far>
+        </clip>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.007</stddev>
+        </noise>
+      </camera>
+      <plugin name="workspace_camera_controller" filename="libgazebo_ros_camera.so">
+        <alwaysOn>true</alwaysOn>
+        <updateRate>0.0</updateRate>
+        <cameraName>myur5e/workspace_camera</cameraName>
+        <imageTopicName>workspace_image_raw</imageTopicName>
+        <cameraInfoTopicName>workspace_camera_info</cameraInfoTopicName>
+        <frameName>workspace_camera_optical_frame</frameName>
+        <hackBaseline>0.07</hackBaseline>
+        <distortionK1>0.0</distortionK1>
+        <distortionK2>0.0</distortionK2>
+        <distortionK3>0.0</distortionK3>
+        <distortionT1>0.0</distortionT1>
+        <distortionT2>0.0</distortionT2>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+</robot>

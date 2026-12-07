@@ -1,0 +1,20 @@
+<?xml version="1.0" ?>
+<!--
+  Invisible static anchor on the table surface.
+  The link_attacher plugin fixes cable_end_link to this at runtime
+  so the cable end stays on the table while the arm moves.
+-->
+<sdf version="1.5">
+  <model name="cable_anchor">
+    <static>true</static>
+    <link name="anchor_link">
+      <inertial>
+        <mass>0.01</mass>
+        <inertia>
+          <ixx>0.0001</ixx><iyy>0.0001</iyy><izz>0.0001</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+    </link>
+  </model>
+</sdf>

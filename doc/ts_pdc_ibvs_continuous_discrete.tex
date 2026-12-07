@@ -1,0 +1,966 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{array}
+
+\geometry{margin=2.5cm}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!10}
+}
+
+\title{\textbf{Documentation Analytique Complète}\\[0.5cm]
+\Large Asservissement Visuel TS-PDC-LMI\\
+Formulations Temps Continu et Temps Discret\\[0.3cm]
+\normalsize Erreur Réduite de Chaumette pour Robot UR5e}
+\author{Projet IBVS UR5e}
+\date{Février 2026}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+%==============================================================================
+\section{Introduction}
+%==============================================================================
+
+Ce document présente une analyse analytique détaillée de l'asservissement visuel basé image (IBVS) utilisant l'approche \textbf{Takagi-Sugeno avec Compensation Distribuée Parallèle (TS-PDC)}, avec conception des gains par \textbf{Inégalités Matricielles Linéaires (LMI)}. Le document couvre les deux formulations :
+
+\begin{enumerate}
+    \item \textbf{Temps continu} : $\dot{\mathbf{e}}_r = \mathbf{B}(Z)\,\mathbf{u}$, stabilité de Hurwitz ($\text{Re}(\lambda) < 0$)
+    \item \textbf{Temps discret} : $\mathbf{x}(k+1) = \mathbf{x}(k) + T_s\,\mathbf{B}(Z)\,\mathbf{u}(k)$, stabilité de Schur ($|\lambda| < 1$)
+\end{enumerate}
+
+Les deux formulations partagent la même architecture d'erreur réduite de Chaumette \cite{chaumette2006} et le même modèle flou TS à 2 règles \cite{tanaka2001}, mais diffèrent dans les conditions LMI de stabilité et les gains résultants.
+
+\subsection{Paramètres du Système}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}llc@{}}
+\toprule
+\textbf{Paramètre} & \textbf{Description} & \textbf{Valeur} \\
+\midrule
+$a$ & Taille du côté du cube (carré rouge) & $0.05$ m \\
+$Z^*$ & Profondeur désirée & $0.4$ m \\
+$Z_0$ & Profondeur nominale pour $\widehat{\mathbf{L}}_e$ & $0.5$ m \\
+$Z_{min}$ & Profondeur minimale (sommet proche) & $0.2$ m \\
+$Z_{max}$ & Profondeur maximale (sommet loin) & $1.0$ m \\
+$k$ & Nombre de points caractéristiques & $4$ \\
+$T_s$ & Période d'échantillonnage (discret) & $0.033$ s \\
+\bottomrule
+\end{tabular}
+\caption{Paramètres de configuration du système}
+\end{table}
+
+%==============================================================================
+\section{Matrice d'Interaction et Erreur Réduite de Chaumette}
+%==============================================================================
+
+\subsection{Matrice d'Interaction pour un Point}
+
+Pour un point image en coordonnées normalisées $(x, y)$ à profondeur $Z$, la matrice d'interaction $\mathbf{L}_p \in \mathbb{R}^{2 \times 6}$ est \cite{chaumette2006} :
+\begin{equation}
+\mathbf{L}_p(x,y,Z) = \begin{bmatrix}
+-\dfrac{1}{Z} & 0 & \dfrac{x}{Z} & xy & -(1+x^2) & y \\[6pt]
+0 & -\dfrac{1}{Z} & \dfrac{y}{Z} & 1+y^2 & -xy & -x
+\end{bmatrix}
+\label{eq:Lp}
+\end{equation}
+
+reliant la vitesse du point image $\dot{\mathbf{p}} = [\dot{x}, \dot{y}]^T$ à la vitesse de la caméra $\mathbf{v}_c = [v_x, v_y, v_z, \omega_x, \omega_y, \omega_z]^T$.
+
+\subsection{Caractéristiques Visuelles Désirées $\mathbf{s}^*$}
+
+Les 4 coins du carré rouge en coordonnées normalisées à la profondeur désirée $Z^* = 0.4$ m :
+\begin{equation}
+\text{half\_norm} = \frac{a/2}{Z^*} = \frac{0.025}{0.4} = 0.0625
+\end{equation}
+
+\begin{equation}
+\mathbf{s}^* = \begin{bmatrix}
+x_0^* \\ y_0^* \\ x_1^* \\ y_1^* \\ x_2^* \\ y_2^* \\ x_3^* \\ y_3^*
+\end{bmatrix} = \begin{bmatrix}
+-0.0625 \\ -0.0625 \\ +0.0625 \\ -0.0625 \\ +0.0625 \\ +0.0625 \\ -0.0625 \\ +0.0625
+\end{bmatrix} \in \mathbb{R}^8
+\end{equation}
+
+correspondant aux coins : $P_0$ (haut-gauche), $P_1$ (haut-droit), $P_2$ (bas-droit), $P_3$ (bas-gauche).
+
+\subsection{Matrice d'Interaction Empilée $\mathbf{L}_e \in \mathbb{R}^{8 \times 6}$ (Erreur 8D)}
+
+Pour $k=4$ points, la matrice d'interaction est l'empilement vertical des 4 matrices individuelles :
+\begin{equation}
+\mathbf{L}_e(\mathbf{s}, Z) = \begin{bmatrix}
+\mathbf{L}_p(x_0, y_0, Z) \\
+\mathbf{L}_p(x_1, y_1, Z) \\
+\mathbf{L}_p(x_2, y_2, Z) \\
+\mathbf{L}_p(x_3, y_3, Z)
+\end{bmatrix} \in \mathbb{R}^{8 \times 6}
+\end{equation}
+
+La relation fondamentale est :
+\begin{equation}
+\dot{\mathbf{s}} = \mathbf{L}_e \, \mathbf{v}_c \quad \Longrightarrow \quad \dot{\mathbf{e}} = \mathbf{L}_e \, \mathbf{v}_c
+\end{equation}
+
+où $\mathbf{e} = \mathbf{s} - \mathbf{s}^* \in \mathbb{R}^8$ est l'erreur visuelle brute 8D.
+
+\subsubsection{Forme Analytique de la Pseudo-Inverse Approximée $\widehat{\mathbf{L}}_e^+$}
+
+On évalue $\mathbf{L}_e$ aux 4 coins désirés $(\pm x^*, \pm y^*)$ et à la profondeur nominale $Z_0$. En calculant $\widehat{\mathbf{L}}_e^+ = \left(\mathbf{L}_e(\mathbf{s}^*, Z_0)\right)^+$, on obtient la forme générale ($x^* \neq y^*$ pour un rectangle, $x^* = y^*$ pour un carré) :
+
+\begin{equation}
+\resizebox{\textwidth}{!}{$\displaystyle
+\boxed{\widehat{\mathbf{L}}_e^+ = \begin{bmatrix}
+\dfrac{-Z_0}{4} & \dfrac{Z_0(1+{x^*}^2)}{4\,x^*y^*} & \dfrac{-Z_0}{4} & \dfrac{-Z_0(1+{x^*}^2)}{4\,x^*y^*} & \dfrac{-Z_0}{4} & \dfrac{Z_0(1+{x^*}^2)}{4\,x^*y^*} & \dfrac{-Z_0}{4} & \dfrac{-Z_0(1+{x^*}^2)}{4\,x^*y^*} \\[10pt]
+\dfrac{Z_0(1+{y^*}^2)}{4\,x^*y^*} & \dfrac{-Z_0}{4} & \dfrac{-Z_0(1+{y^*}^2)}{4\,x^*y^*} & \dfrac{-Z_0}{4} & \dfrac{Z_0(1+{y^*}^2)}{4\,x^*y^*} & \dfrac{-Z_0}{4} & \dfrac{-Z_0(1+{y^*}^2)}{4\,x^*y^*} & \dfrac{-Z_0}{4} \\[10pt]
+\dfrac{-Z_0\,x^*}{4({x^*}^2+{y^*}^2)} & \dfrac{-Z_0\,y^*}{4({x^*}^2+{y^*}^2)} & \dfrac{Z_0\,x^*}{4({x^*}^2+{y^*}^2)} & \dfrac{-Z_0\,y^*}{4({x^*}^2+{y^*}^2)} & \dfrac{Z_0\,x^*}{4({x^*}^2+{y^*}^2)} & \dfrac{Z_0\,y^*}{4({x^*}^2+{y^*}^2)} & \dfrac{-Z_0\,x^*}{4({x^*}^2+{y^*}^2)} & \dfrac{Z_0\,y^*}{4({x^*}^2+{y^*}^2)} \\[10pt]
+\dfrac{1}{4\,x^*y^*} & 0 & \dfrac{-1}{4\,x^*y^*} & 0 & \dfrac{1}{4\,x^*y^*} & 0 & \dfrac{-1}{4\,x^*y^*} & 0 \\[10pt]
+0 & \dfrac{-1}{4\,x^*y^*} & 0 & \dfrac{1}{4\,x^*y^*} & 0 & \dfrac{-1}{4\,x^*y^*} & 0 & \dfrac{1}{4\,x^*y^*} \\[10pt]
+\dfrac{-y^*}{4({x^*}^2+{y^*}^2)} & \dfrac{x^*}{4({x^*}^2+{y^*}^2)} & \dfrac{-y^*}{4({x^*}^2+{y^*}^2)} & \dfrac{-x^*}{4({x^*}^2+{y^*}^2)} & \dfrac{y^*}{4({x^*}^2+{y^*}^2)} & \dfrac{-x^*}{4({x^*}^2+{y^*}^2)} & \dfrac{y^*}{4({x^*}^2+{y^*}^2)} & \dfrac{x^*}{4({x^*}^2+{y^*}^2)}
+\end{bmatrix}}
+$}
+\label{eq:Lpinv_analytic}
+\end{equation}
+
+\textbf{Observations :}
+
+\begin{enumerate}
+    \item \textbf{Lignes 1--2 ($v_x$, $v_y$)} : Dépendent de $Z_0$. Le terme dominant est $Z_0(1+{x^*}^2)/(4\,x^*y^*)$ car $1/{x^*}^2 \gg 1$ pour $x^* \ll 1$.
+
+    \item \textbf{Ligne 3 ($v_z$)} : Dépend de $Z_0$, $x^*$ et $y^*$.
+
+    \item \textbf{Lignes 4--5 ($\omega_x$, $\omega_y$)} : Les entrées $\pm 1/(4\,x^*y^*)$ sont \textbf{indépendantes de $Z_0$}. La pseudo-inverse pour les rotations ne dépend pas de la profondeur.
+
+    \item \textbf{Ligne 6 ($\omega_z$)} : Les entrées $\pm x^*/(4({x^*}^2+{y^*}^2))$ et $\pm y^*/(4({x^*}^2+{y^*}^2))$ sont aussi \textbf{indépendantes de $Z_0$}.
+\end{enumerate}
+
+\textbf{Cas carré} ($x^* = y^* = 0.0625$) : les expressions se simplifient, par exemple $1/(4\,x^*y^*) = 1/(4{x^*}^2) = 64$ et $x^*/(4 \cdot 2{x^*}^2) = 1/(8\,x^*) = 2$.
+
+\medskip
+
+\textbf{Vérification numérique} avec $x^* = y^* = 0.0625$, $Z_0 = 0.5$ m :
+\begin{align*}
+\frac{Z_0}{4} &= 0.125 \\
+\frac{Z_0(1+{x^*}^2)}{4\,x^*y^*} &= \frac{0.5 \times 1.003906}{4 \times 0.003906} = 32.125 \\
+\frac{Z_0\,x^*}{4({x^*}^2+{y^*}^2)} &= \frac{0.5 \times 0.0625}{4 \times 0.007813} = 1.0 \\
+\frac{1}{4\,x^*y^*} &= \frac{1}{0.015625} = 64 \\
+\frac{x^*}{4({x^*}^2+{y^*}^2)} &= \frac{0.0625}{0.03125} = 2
+\end{align*}
+
+Ces valeurs correspondent exactement à la matrice numérique (\ref{eq:Lpinv}).
+
+\subsubsection{Valeur numérique de $\mathbf{L}_e(\mathbf{s}^*, Z_0)$}
+
+En évaluant (\ref{eq:Lp}) aux caractéristiques désirées $\mathbf{s}^*$ et à la profondeur nominale $Z_0 = 0.5$ m, on obtient la matrice dont la pseudo-inverse donne $\widehat{\mathbf{L}}_e^+$ :
+\begin{equation}
+\mathbf{L}_e(\mathbf{s}^*, Z_0) = \begin{bmatrix}
+-2.0 & 0 & -0.125 & 0.0039 & -1.0039 & -0.0625 \\
+0 & -2.0 & -0.125 & 1.0039 & -0.0039 & 0.0625 \\
+-2.0 & 0 & 0.125 & -0.0039 & -1.0039 & -0.0625 \\
+0 & -2.0 & -0.125 & 1.0039 & 0.0039 & -0.0625 \\
+-2.0 & 0 & 0.125 & 0.0039 & -1.0039 & 0.0625 \\
+0 & -2.0 & 0.125 & 1.0039 & -0.0039 & -0.0625 \\
+-2.0 & 0 & -0.125 & -0.0039 & -1.0039 & 0.0625 \\
+0 & -2.0 & 0.125 & 1.0039 & 0.0039 & 0.0625
+\end{bmatrix}
+\label{eq:Lhat}
+\end{equation}
+
+\textbf{Remarque :} La valeur $0.0039 \approx (0.0625)^2 = x^*y^*$ provient du terme $xy$ dans (\ref{eq:Lp}).
+
+\subsubsection{Valeur numérique de $\mathbf{L}_e(\mathbf{s}^*, Z_{min})$ — Sommet proche}
+
+En évaluant à $Z_{min} = 0.2$ m (seules les colonnes 1--3 changent, car elles dépendent de $1/Z$) :
+\begin{equation}
+\mathbf{L}_e(\mathbf{s}^*, Z_{min}) = \begin{bmatrix}
+-5.0 & 0 & -0.3125 & 0.0039 & -1.0039 & -0.0625 \\
+0 & -5.0 & -0.3125 & 1.0039 & -0.0039 & 0.0625 \\
+-5.0 & 0 & 0.3125 & -0.0039 & -1.0039 & -0.0625 \\
+0 & -5.0 & -0.3125 & 1.0039 & 0.0039 & -0.0625 \\
+-5.0 & 0 & 0.3125 & 0.0039 & -1.0039 & 0.0625 \\
+0 & -5.0 & 0.3125 & 1.0039 & -0.0039 & -0.0625 \\
+-5.0 & 0 & -0.3125 & -0.0039 & -1.0039 & 0.0625 \\
+0 & -5.0 & 0.3125 & 1.0039 & 0.0039 & 0.0625
+\end{bmatrix}
+\label{eq:Lclose}
+\end{equation}
+
+\textbf{Observation :} $-1/Z_{min} = -1/0.2 = -5.0$ et $x/Z_{min} = \pm 0.0625/0.2 = \pm 0.3125$.
+
+\subsubsection{Valeur numérique de $\mathbf{L}_e(\mathbf{s}^*, Z_{max})$ — Sommet loin}
+
+En évaluant à $Z_{max} = 1.0$ m :
+\begin{equation}
+\mathbf{L}_e(\mathbf{s}^*, Z_{max}) = \begin{bmatrix}
+-1.0 & 0 & -0.0625 & 0.0039 & -1.0039 & -0.0625 \\
+0 & -1.0 & -0.0625 & 1.0039 & -0.0039 & 0.0625 \\
+-1.0 & 0 & 0.0625 & -0.0039 & -1.0039 & -0.0625 \\
+0 & -1.0 & -0.0625 & 1.0039 & 0.0039 & -0.0625 \\
+-1.0 & 0 & 0.0625 & 0.0039 & -1.0039 & 0.0625 \\
+0 & -1.0 & 0.0625 & 1.0039 & -0.0039 & -0.0625 \\
+-1.0 & 0 & -0.0625 & -0.0039 & -1.0039 & 0.0625 \\
+0 & -1.0 & 0.0625 & 1.0039 & 0.0039 & 0.0625
+\end{bmatrix}
+\label{eq:Lfar}
+\end{equation}
+
+\textbf{Observation structurelle :} Les colonnes 4, 5, 6 sont \emph{identiques} dans les trois matrices (\ref{eq:Lhat}), (\ref{eq:Lclose}), (\ref{eq:Lfar}), car les termes $xy$, $-(1+x^2)$, $y$, $(1+y^2)$ et $-x$ ne dépendent que de $(x,y)$ et non de $Z$. Seules les colonnes 1 ($-1/Z$), 2 ($0$ ou $-1/Z$) et 3 ($x/Z$ ou $y/Z$) varient avec la profondeur.
+
+\subsection{Pseudo-Inverse Approximée $\widehat{\mathbf{L}}_e^+$ — Valeur Numérique}
+
+La pseudo-inverse approximée $\widehat{\mathbf{L}}_e^+ \in \mathbb{R}^{6 \times 8}$ est définie par :
+\begin{equation}
+\widehat{\mathbf{L}}_e^+ \triangleq \mathbf{L}_e(\mathbf{s}^*, Z_0)^+ = (\mathbf{L}_e(\mathbf{s}^*, Z_0)^T \, \mathbf{L}_e(\mathbf{s}^*, Z_0))^{-1} \, \mathbf{L}_e(\mathbf{s}^*, Z_0)^T
+\end{equation}
+
+La forme analytique exacte en fonction de $h$ et $\zeta = 1/Z_0$ est donnée par l'équation (\ref{eq:Lpinv_analytic}). En substituant $h = 0.0625$ et $\zeta = 2$ :
+\begin{equation}
+\widehat{\mathbf{L}}_e^+ = \begin{bmatrix}
+-0.125 & 32.125 & -0.125 & -32.125 & -0.125 & 32.125 & -0.125 & -32.125 \\
+32.125 & -0.125 & -32.125 & -0.125 & 32.125 & -0.125 & -32.125 & -0.125 \\
+-1.0 & -1.0 & 1.0 & -1.0 & 1.0 & 1.0 & -1.0 & 1.0 \\
+64.0 & 0 & -64.0 & 0 & 64.0 & 0 & -64.0 & 0 \\
+0 & -64.0 & 0 & 64.0 & 0 & -64.0 & 0 & 64.0 \\
+-2.0 & 2.0 & -2.0 & -2.0 & 2.0 & -2.0 & 2.0 & 2.0
+\end{bmatrix}
+\label{eq:Lpinv}
+\end{equation}
+
+\textbf{Interprétation :} Chaque ligne de $\widehat{\mathbf{L}}_e^+$ est un ``filtre'' qui extrait une composante de vitesse ($v_x, v_y, v_z, \omega_x, \omega_y, \omega_z$) à partir des 8 mesures de caractéristiques. Les grandes valeurs ($\pm 32, \pm 64$) dans les lignes 1, 2, 4, 5 reflètent l'amplification nécessaire car les caractéristiques sont petites ($\pm 0.0625$), comme prédit par la formule analytique (termes en $1/h^2$).
+
+\subsection{L'Erreur Réduite $\mathbf{e}_r \in \mathbb{R}^6$}
+
+L'innovation clé de Chaumette \cite{chaumette2006} est de projeter l'erreur 8D dans l'espace de commande 6D :
+\begin{equation}
+\boxed{\mathbf{e}_r = \widehat{\mathbf{L}}_e^+ \, \mathbf{e} \in \mathbb{R}^6}
+\end{equation}
+
+où $\mathbf{e} = \mathbf{s} - \mathbf{s}^* \in \mathbb{R}^8$ est l'erreur visuelle brute.
+
+\textbf{Pourquoi cette projection est nécessaire :}
+\begin{itemize}
+    \item $\mathbf{L}_e \in \mathbb{R}^{8 \times 6}$ a un rang $\leq 6$ : il existe 2 directions non contrôlables dans $\mathbb{R}^8$
+    \item La conception LMI nécessite un système $\dot{\mathbf{x}} = \mathbf{A}\,\mathbf{x}$ avec $\mathbf{A}$ \textbf{carrée}
+    \item Après projection, $\mathbf{B}(Z) = \widehat{\mathbf{L}}_e^+ \mathbf{L}_e(Z) \in \mathbb{R}^{6 \times 6}$ est carrée et de rang plein
+\end{itemize}
+
+\subsection{Dynamique de l'Erreur Réduite}
+
+En dérivant $\mathbf{e}_r = \widehat{\mathbf{L}}_e^+ \mathbf{e}$ et en substituant $\dot{\mathbf{e}} = \mathbf{L}_e(Z) \, \mathbf{v}_c$ :
+\begin{equation}
+\dot{\mathbf{e}}_r = \widehat{\mathbf{L}}_e^+ \dot{\mathbf{e}} = \underbrace{\widehat{\mathbf{L}}_e^+ \mathbf{L}_e(Z)}_{\mathbf{B}(Z)} \, \mathbf{v}_c
+\end{equation}
+
+En posant $\mathbf{u} = \mathbf{v}_c$ :
+\begin{equation}
+\boxed{\dot{\mathbf{e}}_r = \mathbf{B}(Z) \, \mathbf{u}, \quad \mathbf{B}(Z) \in \mathbb{R}^{6 \times 6}}
+\label{eq:dynamics_continuous}
+\end{equation}
+
+\textbf{Propriété fondamentale :} À la profondeur nominale $Z = Z_0$ :
+\begin{equation}
+\mathbf{B}(Z_0) = \widehat{\mathbf{L}}_e^+ \widehat{\mathbf{L}}_e = \mathbf{I}_6
+\end{equation}
+
+\subsection{Matrice d'Interaction du Système 6D : $\mathbf{B}(Z) \in \mathbb{R}^{6 \times 6}$}
+
+La matrice $\mathbf{B}(Z) = \widehat{\mathbf{L}}_e^+ \, \mathbf{L}_e(\mathbf{s}^*, Z)$ est la \textbf{matrice d'interaction effective} du système réduit 6D. Elle relie directement l'erreur réduite à la commande de vitesse, jouant le même rôle que $\mathbf{L}_e$ dans le système 8D mais dans un espace de dimension compatible avec la commande.
+
+\subsubsection{Récapitulatif des trois matrices d'interaction}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Matrice} & \textbf{Dimension} & \textbf{Système} & \textbf{Relation} \\
+\midrule
+$\mathbf{L}_e(Z) \in \mathbb{R}^{8 \times 6}$ & $8 \times 6$ & Erreur 8D & $\dot{\mathbf{e}} = \mathbf{L}_e \, \mathbf{v}_c$ \\
+\midrule
+$\widehat{\mathbf{L}}_e^+ \in \mathbb{R}^{6 \times 8}$ & $6 \times 8$ & Erreur réduite 6D & $\mathbf{e}_r = \widehat{\mathbf{L}}_e^+ \, \mathbf{e}$ \\
+$\mathbf{B}(Z) = \widehat{\mathbf{L}}_e^+ \mathbf{L}_e(Z)$ & $6 \times 6$ & Erreur réduite 6D & $\dot{\mathbf{e}}_r = \mathbf{B}(Z) \, \mathbf{u}$ \\
+\bottomrule
+\end{tabular}
+\caption{Les matrices d'interaction~: $\mathbf{L}_e$ pour le système 8D brut, $\widehat{\mathbf{L}}_e^+$ et $\mathbf{B}(Z)$ pour le système réduit 6D}
+\end{table}
+
+\subsubsection{Forme Analytique de $\mathbf{B}(Z)$}
+
+Puisque dans $\mathbf{L}_e$, seules les colonnes 1--3 (translations) dépendent de $Z$ via le terme $1/Z$, tandis que les colonnes 4--6 (rotations) ne contiennent que des termes en $(x, y)$, le produit $\mathbf{B}(Z) = \widehat{\mathbf{L}}_e^+ \mathbf{L}_e(Z)$ est une \textbf{matrice diagonale} :
+
+\begin{equation}
+\boxed{\mathbf{B}(Z) = \begin{bmatrix}
+\dfrac{Z_0}{Z} & 0 & 0 & 0 & 0 & 0 \\[6pt]
+0 & \dfrac{Z_0}{Z} & 0 & 0 & 0 & 0 \\[6pt]
+0 & 0 & \dfrac{Z_0}{Z} & 0 & 0 & 0 \\[6pt]
+0 & 0 & 0 & 1 & 0 & 0 \\[6pt]
+0 & 0 & 0 & 0 & 1 & 0 \\[6pt]
+0 & 0 & 0 & 0 & 0 & 1
+\end{bmatrix} = \text{diag}\!\left(\frac{Z_0}{Z},\, \frac{Z_0}{Z},\, \frac{Z_0}{Z},\, 1,\, 1,\, 1\right)}
+\label{eq:BZ_analytic}
+\end{equation}
+
+\textbf{Interprétation physique :}
+\begin{itemize}
+    \item \textbf{Translations} ($v_x, v_y, v_z$) : le gain $Z_0/Z$ signifie qu'à profondeur $Z < Z_0$ (objet plus proche que la valeur nominale), le même déplacement en mètres produit un déplacement en pixels \emph{amplifié}, d'où $Z_0/Z > 1$.
+    \item \textbf{Rotations} ($\omega_x, \omega_y, \omega_z$) : le gain est \textbf{toujours 1}, car les termes de rotation de $\mathbf{L}_e$ ($xy$, $1+x^2$, $y$, $1+y^2$, $-x$) ne dépendent pas de $Z$. Cela signifie que la pseudo-inverse ``décode'' parfaitement les rotations quelle que soit la profondeur.
+\end{itemize}
+
+\subsubsection{Valeurs Numériques de $\mathbf{B}(Z)$}
+
+Avec $Z_0 = 0.5\,\text{m}$ :
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}cccl@{}}
+\toprule
+$Z$ (m) & $Z_0/Z$ & $\mathbf{B}(Z)$ & Signification \\
+\midrule
+0.2 & 2.5 & $\text{diag}(2.5,\, 2.5,\, 2.5,\, 1,\, 1,\, 1)$ & Sommet proche ($\mathbf{B}_2$) \\
+0.4 & 1.25 & $\text{diag}(1.25,\, 1.25,\, 1.25,\, 1,\, 1,\, 1)$ & Profondeur désirée $Z^*$ \\
+0.5 & 1.0 & $\text{diag}(1,\, 1,\, 1,\, 1,\, 1,\, 1) = \mathbf{I}_6$ & Profondeur nominale $Z_0$ \\
+0.6 & 0.833 & $\text{diag}(0.83,\, 0.83,\, 0.83,\, 1,\, 1,\, 1)$ & \\
+1.0 & 0.5 & $\text{diag}(0.5,\, 0.5,\, 0.5,\, 1,\, 1,\, 1)$ & Sommet loin ($\mathbf{B}_1$) \\
+\bottomrule
+\end{tabular}
+\caption{$\mathbf{B}(Z)$ à différentes profondeurs. La seule nonlinéarité est le ratio $Z_0/Z$ sur le bloc translation.}
+\label{tab:BZ_values}
+\end{table}
+
+\textbf{Conséquence clé pour le modèle TS :} Puisque $\mathbf{B}(Z)$ est diagonal et que la seule variable est $\alpha = 1/Z$ (apparaissant linéairement dans les 3 premiers éléments), une décomposition TS à \textbf{2 règles} suffit pour représenter \textbf{exactement} la dynamique. Il n'y a aucune erreur d'approximation.
+
+%==============================================================================
+\section{Modèle Flou Takagi-Sugeno}
+%==============================================================================
+
+\subsection{Variable Prémisse et Nonlinéarité Sectorielle}
+
+La seule nonlinéarité du système (\ref{eq:dynamics_continuous}) est la dépendance en $Z$ dans $\mathbf{B}(Z)$. On utilise la \textbf{décomposition par nonlinéarité sectorielle} \cite{tanaka2001} sur la variable prémisse $\alpha = 1/Z$ :
+\begin{align}
+\alpha_{min} &= 1/Z_{max} = 1/1.0 = 1.0 \\
+\alpha_{max} &= 1/Z_{min} = 1/0.2 = 5.0
+\end{align}
+
+\subsection{Fonctions d'Appartenance}
+
+Les deux fonctions d'appartenance normalisées sont :
+\begin{align}
+h_1(Z) &= h_{loin}(Z) = \frac{\alpha_{max} - \alpha}{\alpha_{max} - \alpha_{min}} = \frac{5.0 - 1/Z}{4.0} \label{eq:h1} \\
+h_2(Z) &= h_{proche}(Z) = \frac{\alpha - \alpha_{min}}{\alpha_{max} - \alpha_{min}} = \frac{1/Z - 1.0}{4.0} \label{eq:h2}
+\end{align}
+
+\textbf{Propriétés :}
+\begin{itemize}
+    \item $h_1(Z) + h_2(Z) = 1$ $\forall Z \in [Z_{min}, Z_{max}]$ (partition de l'unité)
+    \item $h_1(Z), h_2(Z) \geq 0$ (positivité)
+    \item $Z = Z_{max} = 1.0$ m : $h_1 = 1$, $h_2 = 0$ (objet loin)
+    \item $Z = Z_{min} = 0.2$ m : $h_1 = 0$, $h_2 = 1$ (objet proche)
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}ccc@{}}
+\toprule
+$Z$ (m) & $h_1$ (loin) & $h_2$ (proche) \\
+\midrule
+0.2 & 0.00 & 1.00 \\
+0.4 & 0.62 & 0.38 \\
+0.5 & 0.75 & 0.25 \\
+0.6 & 0.83 & 0.17 \\
+0.8 & 0.94 & 0.06 \\
+1.0 & 1.00 & 0.00 \\
+\bottomrule
+\end{tabular}
+\caption{Fonctions d'appartenance à différentes profondeurs}
+\end{table}
+
+\subsection{Matrices Sommets $\mathbf{B}_1$ et $\mathbf{B}_2$}
+
+Le modèle TS interpole exactement la dynamique :
+\begin{equation}
+\mathbf{B}(Z) = h_1(Z) \, \mathbf{B}_1 + h_2(Z) \, \mathbf{B}_2
+\end{equation}
+
+avec les matrices sommets :
+\begin{align}
+\mathbf{B}_1 &= \widehat{\mathbf{L}}_e^+ \, \mathbf{L}_e(Z_{max}) \quad \text{(sommet loin)} \\
+\mathbf{B}_2 &= \widehat{\mathbf{L}}_e^+ \, \mathbf{L}_e(Z_{min}) \quad \text{(sommet proche)}
+\end{align}
+
+\textbf{Valeurs numériques :}
+\begin{equation}
+\mathbf{B}_1 = \begin{bmatrix}
+0.5 & 0 & 0 & 0 & 0 & 0 \\
+0 & 0.5 & 0 & 0 & 0 & 0 \\
+0 & 0 & 0.5 & 0 & 0 & 0 \\
+0 & 0 & 0 & 1.0 & 0 & 0 \\
+0 & 0 & 0 & 0 & 1.0 & 0 \\
+0 & 0 & 0 & 0 & 0 & 1.0
+\end{bmatrix} = \text{diag}(0.5,\, 0.5,\, 0.5,\, 1,\, 1,\, 1)
+\label{eq:B1}
+\end{equation}
+
+\begin{equation}
+\mathbf{B}_2 = \begin{bmatrix}
+2.5 & 0 & 0 & 0 & 0 & 0 \\
+0 & 2.5 & 0 & 0 & 0 & 0 \\
+0 & 0 & 2.5 & 0 & 0 & 0 \\
+0 & 0 & 0 & 1.0 & 0 & 0 \\
+0 & 0 & 0 & 0 & 1.0 & 0 \\
+0 & 0 & 0 & 0 & 0 & 1.0
+\end{bmatrix} = \text{diag}(2.5,\, 2.5,\, 2.5,\, 1,\, 1,\, 1)
+\label{eq:B2}
+\end{equation}
+
+\textbf{Interprétation physique :}
+\begin{itemize}
+    \item \textbf{Bloc translation} $(v_x, v_y, v_z)$ : Le ratio est $Z_0/Z_i$, soit $0.5/1.0 = 0.5$ pour le sommet loin et $0.5/0.2 = 2.5$ pour le sommet proche. Plus l'objet est proche, plus une commande de vitesse produit un grand déplacement en pixels.
+    \item \textbf{Bloc rotation} $(\omega_x, \omega_y, \omega_z)$ : Les éléments diagonaux valent $1.0$ car les termes de rotation dans $\mathbf{L}_p$ ne dépendent pas de $Z$ (ils ne contiennent que $xy$, $1+x^2$, etc.).
+\end{itemize}
+
+\textbf{Vérification :} $\mathbf{B}(Z_0) = h_1(0.5)\,\mathbf{B}_1 + h_2(0.5)\,\mathbf{B}_2 = 0.75 \times \mathbf{B}_1 + 0.25 \times \mathbf{B}_2 = \text{diag}(1,1,1,1,1,1) = \mathbf{I}_6$ \checkmark
+
+%==============================================================================
+\section{Formulation Temps Continu}
+%==============================================================================
+
+\subsection{Dynamique en Boucle Ouverte}
+
+Le système TS en temps continu est :
+\begin{equation}
+\dot{\mathbf{e}}_r = \mathbf{B}(Z)\,\mathbf{u} = \left(\sum_{i=1}^{2} h_i(Z)\,\mathbf{B}_i\right) \mathbf{u}
+\end{equation}
+
+\subsection{Loi de Commande PDC}
+
+La loi de commande PDC (Parallel Distributed Compensation) \cite{tanaka2001} est :
+\begin{equation}
+\mathbf{u} = -\left(\sum_{j=1}^{2} h_j(Z)\,\mathbf{F}_j\right) \mathbf{e}_r = -\mathbf{F}(Z)\,\mathbf{e}_r
+\end{equation}
+
+\subsection{Dynamique en Boucle Fermée}
+
+En substituant la loi de commande :
+\begin{equation}
+\dot{\mathbf{e}}_r = -\mathbf{B}(Z)\,\mathbf{F}(Z)\,\mathbf{e}_r = -\left(\sum_{i=1}^{2}\sum_{j=1}^{2} h_i h_j\,\mathbf{B}_i\mathbf{F}_j\right) \mathbf{e}_r
+\end{equation}
+
+En posant $\mathbf{G}_{ij} = -\mathbf{B}_i\mathbf{F}_j$, la matrice boucle fermée s'écrit :
+\begin{equation}
+\mathbf{A}_{cl}(Z) = \sum_{i=1}^{2}\sum_{j=1}^{2} h_i(Z)\,h_j(Z)\,\mathbf{G}_{ij}
+\end{equation}
+
+\subsection{Conditions LMI de Stabilité (Temps Continu)}
+
+\textbf{Théorème (Tanaka \& Wang, 2001)} \cite{tanaka2001} : Le système en boucle fermée est globalement asymptotiquement stable s'il existe une matrice symétrique $\mathbf{P} > 0$ telle que :
+\begin{align}
+\boxed{\mathbf{P}\,\mathbf{G}_{11} + \mathbf{G}_{11}^T\,\mathbf{P} < 0} \label{eq:lmi_c1} \\
+\boxed{\mathbf{P}\,\mathbf{G}_{22} + \mathbf{G}_{22}^T\,\mathbf{P} < 0} \label{eq:lmi_c2} \\
+\boxed{\mathbf{P}\,\frac{\mathbf{G}_{12} + \mathbf{G}_{21}}{2} + \frac{\mathbf{G}_{12}^T + \mathbf{G}_{21}^T}{2}\,\mathbf{P} < 0} \label{eq:lmi_c3}
+\end{align}
+
+La fonction de Lyapunov quadratique commune est :
+\begin{equation}
+V(\mathbf{e}_r) = \mathbf{e}_r^T \, \mathbf{P} \, \mathbf{e}_r > 0, \quad \dot{V}(\mathbf{e}_r) = \mathbf{e}_r^T \left(\mathbf{P}\,\mathbf{A}_{cl} + \mathbf{A}_{cl}^T\,\mathbf{P}\right) \mathbf{e}_r < 0
+\end{equation}
+
+\textbf{Critère de stabilité :} Toutes les valeurs propres de $\mathbf{A}_{cl}(Z)$ doivent avoir $\text{Re}(\lambda) < 0$ (stabilité de Hurwitz).
+
+\subsection{Gains Continus Calculés par LMI}
+
+Les gains suivants sont obtenus par résolution des LMI (\ref{eq:lmi_c1})--(\ref{eq:lmi_c3}) avec le solveur SCS via CVXPY :
+
+\begin{equation}
+\mathbf{F}_1^{(c)} = \text{diag}(0.3475,\; 0.3475,\; 0.3475,\; 0.3689,\; 0.3689,\; 0.3689)
+\label{eq:F1c}
+\end{equation}
+
+\begin{equation}
+\mathbf{F}_2^{(c)} = \text{diag}(0.1586,\; 0.1586,\; 0.1586,\; 0.2541,\; 0.2541,\; 0.2541)
+\label{eq:F2c}
+\end{equation}
+
+\begin{equation}
+\mathbf{P}^{(c)} = 1\,000\,176.87 \times \mathbf{I}_6
+\label{eq:Pc}
+\end{equation}
+
+\textbf{Interprétation des gains :}
+\begin{itemize}
+    \item $\mathbf{F}_1$ (sommet loin, $Z = 1.0$ m) : Gains de translation ($0.3475$) et rotation ($0.3689$) du même ordre de grandeur.
+    \item $\mathbf{F}_2$ (sommet proche, $Z = 0.2$ m) : Gain de translation plus faible ($0.1586$) car $\mathbf{B}_2$ amplifie déjà par $2.5$; le produit $\mathbf{B}_2\mathbf{F}_2$ donne un gain effectif $2.5 \times 0.1586 = 0.3965$.
+    \item $\mathbf{P}^{(c)} \propto \mathbf{I}_6$ : Le solveur a trouvé une matrice de Lyapunov proportionnelle à l'identité, confirmant la symétrie du problème.
+\end{itemize}
+
+\subsection{Vérification des Conditions LMI (Temps Continu)}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Condition LMI} & $\lambda_{max}$ & \textbf{Statut} \\
+\midrule
+(\ref{eq:lmi_c1}) : $\mathbf{P}\mathbf{G}_{11} + \mathbf{G}_{11}^T\mathbf{P} < 0$ & $-3.476 \times 10^5$ & $\checkmark$ satisfaite \\
+(\ref{eq:lmi_c2}) : $\mathbf{P}\mathbf{G}_{22} + \mathbf{G}_{22}^T\mathbf{P} < 0$ & $-5.083 \times 10^5$ & $\checkmark$ satisfaite \\
+(\ref{eq:lmi_c3}) : $\mathbf{P}\mathbf{G}_{cross} + \mathbf{G}_{cross}^T\mathbf{P} < 0$ & $-6.231 \times 10^5$ & $\checkmark$ satisfaite \\
+\bottomrule
+\end{tabular}
+\caption{Vérification des 3 conditions LMI en temps continu}
+\label{tab:lmi_cont}
+\end{table}
+
+Toutes les valeurs propres maximales sont \textbf{strictement négatives}, confirmant que les conditions LMI sont satisfaites avec une large marge.
+
+\subsection{Valeurs Propres en Boucle Fermée (Temps Continu)}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}ccccl@{}}
+\toprule
+$Z$ (m) & $h_1$ & $h_2$ & $\max \text{Re}(\lambda)$ & \textbf{Valeurs propres} \\
+\midrule
+0.2 & 0.00 & 1.00 & $-0.2541$ & $[-0.3965, -0.3965, -0.3965, -0.2541, -0.2541, -0.2541]$ \\
+0.4 & 0.62 & 0.38 & $-0.3258$ & $[-0.3458, -0.3458, -0.3458, -0.3259, -0.3259, -0.3259]$ \\
+0.5 & 0.75 & 0.25 & $-0.3003$ & $[-0.3402, -0.3402, -0.3402, -0.3003, -0.3003, -0.3003]$ \\
+0.6 & 0.83 & 0.17 & $-0.2633$ & $[-0.3498, -0.3498, -0.3498, -0.2633, -0.2633, -0.2633]$ \\
+0.8 & 0.94 & 0.06 & $-0.2098$ & $[-0.3617, -0.3617, -0.3617, -0.2098, -0.2098, -0.2098]$ \\
+1.0 & 1.00 & 0.00 & $-0.1738$ & $[-0.3689, -0.3689, -0.3689, -0.1738, -0.1738, -0.1738]$ \\
+\bottomrule
+\end{tabular}
+\caption{Valeurs propres en boucle fermée (continu) — toutes ont $\text{Re}(\lambda) < 0$ \checkmark}
+\label{tab:eigs_cont}
+\end{table}
+
+\textbf{Analyse :}
+\begin{itemize}
+    \item Toutes les valeurs propres sont réelles et négatives : convergence exponentielle sans oscillations.
+    \item Les valeurs propres apparaissent par groupes de 3 (translation) et 3 (rotation), reflétant la structure diagonale par blocs.
+    \item Le taux de convergence le plus lent est $|\lambda_{max}| = 0.1738$ à $Z = 1.0$ m, donnant un temps caractéristique $\tau = 1/0.1738 \approx 5.75$ s.
+    \item Le taux le plus rapide est à $Z = 0.2$ m avec $|\lambda| = 0.3965$.
+\end{itemize}
+
+%==============================================================================
+\section{Formulation Temps Discret}
+%==============================================================================
+
+\subsection{Motivation}
+
+En pratique, le contrôleur fonctionne à une fréquence d'échantillonnage finie ($\approx 30$ Hz dans notre cas, $T_s = 0.033$ s). La formulation discrète modélise explicitement cet échantillonnage et garantit la stabilité en temps discret au lieu de s'appuyer sur une approximation continue.
+
+\subsection{Dynamique en Boucle Ouverte (Discrétisation d'Euler)}
+
+En appliquant la discrétisation d'Euler avant $\dot{\mathbf{x}} \approx (\mathbf{x}(k+1) - \mathbf{x}(k))/T_s$ au système (\ref{eq:dynamics_continuous}), avec $\mathbf{x}(k) \equiv \mathbf{e}_r(k)$ :
+\begin{equation}
+\boxed{\mathbf{x}(k+1) = \mathbf{x}(k) + T_s\,\mathbf{B}(Z(k))\,\mathbf{u}(k)}
+\label{eq:dynamics_discrete}
+\end{equation}
+
+\subsection{Loi de Commande PDC Discrète}
+
+La loi de commande PDC reste de la même forme :
+\begin{equation}
+\mathbf{u}(k) = -\mathbf{F}(Z(k))\,\mathbf{x}(k) = -\left(\sum_{j=1}^{2} h_j(Z(k))\,\mathbf{F}_j\right) \mathbf{x}(k)
+\end{equation}
+
+\textbf{Remarque importante :} La commande de sortie $\mathbf{u}(k)$ est directement la vitesse de la caméra $\mathbf{v}_c$, identique au cas continu.
+
+\subsection{Dynamique en Boucle Fermée Discrète}
+
+En substituant la commande dans (\ref{eq:dynamics_discrete}) :
+\begin{equation}
+\mathbf{x}(k+1) = \left(\mathbf{I}_6 - T_s\,\mathbf{B}(Z)\,\mathbf{F}(Z)\right) \mathbf{x}(k)
+\end{equation}
+
+En développant le modèle TS :
+\begin{equation}
+\mathbf{x}(k+1) = \left(\sum_{i=1}^{2}\sum_{j=1}^{2} h_i\,h_j\,\mathbf{G}_{ij}^{(d)}\right) \mathbf{x}(k)
+\end{equation}
+
+où les matrices boucle fermée discrètes sont :
+\begin{equation}
+\mathbf{G}_{ij}^{(d)} = \mathbf{I}_6 - T_s\,\mathbf{B}_i\,\mathbf{F}_j
+\end{equation}
+
+\textbf{Critère de stabilité :} Toutes les valeurs propres de $\mathbf{G}_{cl}^{(d)}(Z)$ doivent avoir $|\lambda| < 1$ (stabilité de Schur).
+
+\subsection{Conditions LMI de Stabilité (Temps Discret)}
+
+\textbf{Théorème (Tanaka \& Wang, 2001)} \cite{tanaka2001} : Le système discret en boucle fermée est globalement asymptotiquement stable s'il existe une matrice symétrique $\mathbf{P} > 0$ telle que :
+\begin{align}
+\boxed{(\mathbf{G}_{11}^{(d)})^T \mathbf{P}\, \mathbf{G}_{11}^{(d)} - \mathbf{P} < 0} \label{eq:lmi_d1} \\
+\boxed{(\mathbf{G}_{22}^{(d)})^T \mathbf{P}\, \mathbf{G}_{22}^{(d)} - \mathbf{P} < 0} \label{eq:lmi_d2} \\
+\boxed{(\mathbf{G}_{cross}^{(d)})^T \mathbf{P}\, \mathbf{G}_{cross}^{(d)} - \mathbf{P} < 0} \label{eq:lmi_d3}
+\end{align}
+
+où $\mathbf{G}_{cross}^{(d)} = \frac{1}{2}(\mathbf{G}_{12}^{(d)} + \mathbf{G}_{21}^{(d)})$.
+
+La fonction de Lyapunov candidate est :
+\begin{equation}
+V(\mathbf{x}(k)) = \mathbf{x}(k)^T \, \mathbf{P} \, \mathbf{x}(k) > 0
+\end{equation}
+
+La condition de décroissance est :
+\begin{equation}
+\Delta V(k) = V(\mathbf{x}(k+1)) - V(\mathbf{x}(k)) < 0
+\end{equation}
+
+\subsection{Formulation par Complément de Schur}
+
+Les conditions (\ref{eq:lmi_d1})--(\ref{eq:lmi_d3}) sont bilinéaires en $\mathbf{P}$ et $\mathbf{F}_j$ (car $\mathbf{G}_{ij}^{(d)}$ contient $\mathbf{F}_j$). Pour les rendre linéaires en les variables de décision, on utilise le \textbf{complément de Schur}.
+
+\textbf{Lemme de Schur :} La condition $\mathbf{G}^T \mathbf{P} \mathbf{G} - \mathbf{P} < 0$ est équivalente à :
+\begin{equation}
+\begin{bmatrix}
+-\mathbf{P} & \mathbf{G}^T \\
+\mathbf{G} & -\mathbf{P}^{-1}
+\end{bmatrix} < 0
+\end{equation}
+
+En posant $\mathbf{Q} = \mathbf{P}^{-1}$ et en pré-/post-multipliant par $\text{diag}(\mathbf{Q}, \mathbf{I})$, on obtient la LMI :
+\begin{equation}
+\begin{bmatrix}
+-\mathbf{Q} & (\mathbf{Q} - T_s\,\mathbf{B}_i\,\mathbf{M}_j)^T \\
+\mathbf{Q} - T_s\,\mathbf{B}_i\,\mathbf{M}_j & -\mathbf{Q}
+\end{bmatrix} < 0
+\end{equation}
+
+où $\mathbf{M}_j = \mathbf{F}_j\,\mathbf{Q}$ est le changement de variable linéarisant. Après résolution, on récupère $\mathbf{F}_j = \mathbf{M}_j\,\mathbf{Q}^{-1}$ et $\mathbf{P} = \mathbf{Q}^{-1}$.
+
+\subsection{Gains Discrets Calculés par LMI}
+
+Les gains suivants sont obtenus par résolution des LMI discrètes avec $T_s = 0.033$ s :
+
+\begin{equation}
+\mathbf{F}_1^{(d)} = \text{diag}(0.0898,\; 0.0898,\; 0.0898,\; 0.0722,\; 0.0722,\; 0.0722)
+\label{eq:F1d}
+\end{equation}
+
+\begin{equation}
+\mathbf{F}_2^{(d)} = \text{diag}(0.1328,\; 0.1328,\; 0.1328,\; 0.0731,\; 0.0731,\; 0.0731)
+\label{eq:F2d}
+\end{equation}
+
+\begin{equation}
+\mathbf{P}^{(d)} \approx \text{diag}(1\,192\,948,\; 1\,192\,948,\; 1\,192\,948,\; 1\,194\,791,\; 1\,194\,791,\; 1\,194\,791)
+\label{eq:Pd}
+\end{equation}
+
+\textbf{Comparaison avec les gains continus :}
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{Continu}} & \multicolumn{2}{c}{\textbf{Discret} ($T_s = 0.033$ s)} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+& Translation & Rotation & Translation & Rotation \\
+\midrule
+$\mathbf{F}_1$ (loin) & 0.3475 & 0.3689 & 0.0898 & 0.0722 \\
+$\mathbf{F}_2$ (proche) & 0.1586 & 0.2541 & 0.1328 & 0.0731 \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison des gains PDC continus et discrets}
+\label{tab:gains_compare}
+\end{table}
+
+\textbf{Observation :} Les gains discrets sont significativement plus faibles que les gains continus. Cela s'explique par le fait qu'en temps discret, le gain doit être modéré pour que $|\lambda| = |1 - T_s \cdot B_i \cdot F_j| < 1$, alors qu'en temps continu, $\text{Re}(\lambda) = -B_i \cdot F_j < 0$ est automatiquement satisfait pour tout gain positif.
+
+\subsection{Vérification des Conditions LMI (Temps Discret)}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Condition LMI} & $\lambda_{max}$ & \textbf{Statut} \\
+\midrule
+(\ref{eq:lmi_d1}) : $\mathbf{G}_{11}^T\mathbf{P}\mathbf{G}_{11} - \mathbf{P} < 0$ & $-3.533 \times 10^3$ & $\checkmark$ satisfaite \\
+(\ref{eq:lmi_d2}) : $\mathbf{G}_{22}^T\mathbf{P}\mathbf{G}_{22} - \mathbf{P} < 0$ & $-5.749 \times 10^3$ & $\checkmark$ satisfaite \\
+(\ref{eq:lmi_d3}) : $\mathbf{G}_{cross}^T\mathbf{P}\mathbf{G}_{cross} - \mathbf{P} < 0$ & $-5.713 \times 10^3$ & $\checkmark$ satisfaite \\
+\bottomrule
+\end{tabular}
+\caption{Vérification des 3 conditions LMI en temps discret}
+\label{tab:lmi_disc}
+\end{table}
+
+\subsection{Valeurs Propres en Boucle Fermée (Temps Discret)}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}ccccl@{}}
+\toprule
+$Z$ (m) & $h_1$ & $h_2$ & $\max |\lambda|$ & \textbf{Modules des valeurs propres} \\
+\midrule
+0.2 & 0.00 & 1.00 & 0.9976 & $[0.9890, 0.9890, 0.9890, 0.9976, 0.9976, 0.9976]$ \\
+0.4 & 0.62 & 0.38 & 0.9976 & $[0.9956, 0.9956, 0.9956, 0.9976, 0.9976, 0.9976]$ \\
+0.5 & 0.75 & 0.25 & 0.9976 & $[0.9967, 0.9967, 0.9967, 0.9976, 0.9976, 0.9976]$ \\
+0.6 & 0.83 & 0.17 & 0.9976 & $[0.9973, 0.9973, 0.9973, 0.9976, 0.9976, 0.9976]$ \\
+0.8 & 0.94 & 0.06 & 0.9981 & $[0.9976, 0.9976, 0.9976, 0.9981, 0.9981, 0.9981]$ \\
+1.0 & 1.00 & 0.00 & 0.9985 & $[0.9976, 0.9976, 0.9976, 0.9985, 0.9985, 0.9985]$ \\
+\bottomrule
+\end{tabular}
+\caption{Valeurs propres en boucle fermée (discret) — toutes ont $|\lambda| < 1$ \checkmark}
+\label{tab:eigs_disc}
+\end{table}
+
+\textbf{Analyse :}
+\begin{itemize}
+    \item Toutes les valeurs propres satisfont $|\lambda| < 1$, garantissant la stabilité de Schur.
+    \item La valeur propre la plus grande en module est $|\lambda_{max}| = 0.9985$ à $Z = 1.0$ m, correspondant à un taux de convergence lent mais garanti.
+    \item Le rapport entre valeur propre discrète et continue s'explique par $\lambda_d = 1 + T_s \cdot \lambda_c$ : par exemple, $\lambda_c = -0.1738 \Rightarrow \lambda_d = 1 - 0.033 \times 0.1738 = 0.9943$, proche de la valeur observée.
+    \item La convergence est plus lente qu'en continu puisque $|\lambda_d| \to 1$ quand $T_s \to 0$.
+\end{itemize}
+
+%==============================================================================
+\section{Comparaison Détaillée : Continu vs Discret}
+%==============================================================================
+
+\subsection{Tableau Comparatif}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}p{4.5cm}cc@{}}
+\toprule
+\textbf{Aspect} & \textbf{Continu} & \textbf{Discret} \\
+\midrule
+Dynamique & $\dot{\mathbf{e}}_r = \mathbf{B}\,\mathbf{u}$ & $\mathbf{x}(k\!+\!1) = \mathbf{x}(k) + T_s\mathbf{B}\,\mathbf{u}(k)$ \\
+Boucle fermée & $\mathbf{G}_{ij} = -\mathbf{B}_i\mathbf{F}_j$ & $\mathbf{G}_{ij}^{(d)} = \mathbf{I} - T_s\mathbf{B}_i\mathbf{F}_j$ \\
+Condition Lyapunov & $\mathbf{PG} + \mathbf{G}^T\mathbf{P} < 0$ & $\mathbf{G}^T\mathbf{PG} - \mathbf{P} < 0$ \\
+Critère de stabilité & $\text{Re}(\lambda) < 0$ & $|\lambda| < 1$ \\
+Fonction de Lyapunov & $\dot{V} < 0$ & $\Delta V = V(k\!+\!1) - V(k) < 0$ \\
+\midrule
+$F_1$ translation & 0.3475 & 0.0898 \\
+$F_1$ rotation & 0.3689 & 0.0722 \\
+$F_2$ translation & 0.1586 & 0.1328 \\
+$F_2$ rotation & 0.2541 & 0.0731 \\
+\midrule
+Marge LMI min & $3.476 \times 10^5$ & $3.533 \times 10^3$ \\
+Paramètre $T_s$ & N/A & 0.033 s \\
+\bottomrule
+\end{tabular}
+\caption{Comparaison synthétique des formulations continue et discrète}
+\end{table}
+
+\subsection{Lien entre Valeurs Propres}
+
+Pour la discrétisation d'Euler, la relation entre les valeurs propres continues ($\lambda_c$) et discrètes ($\lambda_d$) est :
+\begin{equation}
+\lambda_d = 1 + T_s \, \lambda_c
+\end{equation}
+
+\textbf{Vérification numérique :}
+\begin{itemize}
+    \item À $Z = 1.0$ m : $\lambda_c = -0.1738$ $\Rightarrow$ $\lambda_d = 1 - 0.033 \times 0.1738 = 0.9943$
+    \item À $Z = 0.2$ m : $\lambda_c = -0.3965$ $\Rightarrow$ $\lambda_d = 1 - 0.033 \times 0.3965 = 0.9869$
+\end{itemize}
+
+Ces valeurs sont cohérentes avec les résultats des tableaux \ref{tab:eigs_cont} et \ref{tab:eigs_disc}, à la différence près que les gains discrets sont calculés \textbf{indépendamment} par le solveur LMI discret et ne sont pas une simple discrétisation des gains continus.
+
+%==============================================================================
+\section{Résolution Numérique des LMI}
+%==============================================================================
+
+\subsection{Solveur Continu}
+
+Le problème d'optimisation pour le cas continu est :
+\begin{align}
+\text{trouver} \quad & \mathbf{Q} \succ 0, \; \mathbf{M}_1, \; \mathbf{M}_2 \\
+\text{sujet à} \quad & -\mathbf{B}_i\,\mathbf{M}_j - \mathbf{M}_j^T\,\mathbf{B}_i^T + \gamma\,\mathbf{Q} \prec 0, \quad i,j = 1,2
+\end{align}
+
+avec le changement de variable $\mathbf{M}_j = \mathbf{F}_j\,\mathbf{Q}$ et $\mathbf{Q} = \mathbf{P}^{-1}$. Le paramètre $\gamma > 0$ assure une marge de stabilité minimale.
+
+Après résolution : $\mathbf{F}_j = \mathbf{M}_j\,\mathbf{Q}^{-1}$, $\mathbf{P} = \mathbf{Q}^{-1}$.
+
+\subsection{Solveur Discret}
+
+Le problème d'optimisation pour le cas discret utilise le complément de Schur :
+\begin{align}
+\text{trouver} \quad & \mathbf{Q} \succ 0, \; \mathbf{M}_1, \; \mathbf{M}_2 \\
+\text{sujet à} \quad & \begin{bmatrix}
+-\mathbf{Q} & (\mathbf{Q} - T_s\,\mathbf{B}_i\,\mathbf{M}_j)^T \\
+\mathbf{Q} - T_s\,\mathbf{B}_i\,\mathbf{M}_j & -\mathbf{Q}
+\end{bmatrix} \prec 0, \quad (i,j) \in \{(1,1),(2,2)\}
+\end{align}
+
+plus la condition croisée :
+\begin{equation}
+\begin{bmatrix}
+-\mathbf{Q} & \mathbf{Q}^T - \frac{T_s}{2}(\mathbf{B}_1\,\mathbf{M}_2 + \mathbf{B}_2\,\mathbf{M}_1)^T \\
+\mathbf{Q} - \frac{T_s}{2}(\mathbf{B}_1\,\mathbf{M}_2 + \mathbf{B}_2\,\mathbf{M}_1) & -\mathbf{Q}
+\end{bmatrix} \prec 0
+\end{equation}
+
+\subsection{Outils Utilisés}
+
+\begin{itemize}
+    \item \textbf{CVXPY} : Langage de modélisation pour l'optimisation convexe
+    \item \textbf{SCS} : Solveur de premier ordre pour problèmes coniques (SDP, SOCP)
+    \item \textbf{Python/NumPy} : Calculs numériques préliminaires et vérification
+\end{itemize}
+
+%==============================================================================
+\section{Résumé des Matrices Numériques}
+%==============================================================================
+
+Cette section rassemble toutes les valeurs numériques clés utilisées dans l'implémentation.
+
+\subsection{Matrice d'Interaction Estimée $\widehat{\mathbf{L}}_e \in \mathbb{R}^{8 \times 6}$}
+
+Voir équation (\ref{eq:Lhat}). Évaluée à $\mathbf{s}^*$ et $Z_0 = 0.5$ m.
+
+\subsection{Pseudo-Inverse $\widehat{\mathbf{L}}_e^+ \in \mathbb{R}^{6 \times 8}$}
+
+Voir équation (\ref{eq:Lpinv}). Structure approximative :
+\begin{equation}
+\widehat{\mathbf{L}}_e^+ \approx \begin{bmatrix}
+-0.125 & 32 & -0.125 & -32 & -0.125 & 32 & -0.125 & -32 \\
+32 & -0.125 & -32 & -0.125 & 32 & -0.125 & -32 & -0.125 \\
+-1 & -1 & 1 & -1 & 1 & 1 & -1 & 1 \\
+64 & 0 & -64 & 0 & 64 & 0 & -64 & 0 \\
+0 & -64 & 0 & 64 & 0 & -64 & 0 & 64 \\
+-2 & 2 & -2 & -2 & 2 & -2 & 2 & 2
+\end{bmatrix}
+\end{equation}
+
+\subsection{Matrices Sommets $\mathbf{B}_1$, $\mathbf{B}_2 \in \mathbb{R}^{6 \times 6}$}
+
+Voir équations (\ref{eq:B1}) et (\ref{eq:B2}). Identiques pour les formulations continue et discrète.
+
+\subsection{Tableau Récapitulatif des Gains}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Matrice} & $d_1$ & $d_2$ & $d_3$ & $d_4$ & $d_5$ & $d_6$ \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Formulation Continue}} \\
+$\mathbf{F}_1^{(c)}$ & 0.3475 & 0.3475 & 0.3475 & 0.3689 & 0.3689 & 0.3689 \\
+$\mathbf{F}_2^{(c)}$ & 0.1586 & 0.1586 & 0.1586 & 0.2541 & 0.2541 & 0.2541 \\
+$\mathbf{P}^{(c)}$ & \multicolumn{6}{c}{$1\,000\,176.87 \times \mathbf{I}_6$} \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{Formulation Discrète ($T_s = 0.033$ s)}} \\
+$\mathbf{F}_1^{(d)}$ & 0.0898 & 0.0898 & 0.0898 & 0.0722 & 0.0722 & 0.0722 \\
+$\mathbf{F}_2^{(d)}$ & 0.1328 & 0.1328 & 0.1328 & 0.0731 & 0.0731 & 0.0731 \\
+$\mathbf{P}^{(d)}$ & 1\,192\,948 & 1\,192\,948 & 1\,192\,948 & 1\,194\,791 & 1\,194\,791 & 1\,194\,791 \\
+\bottomrule
+\end{tabular}
+\caption{Éléments diagonaux de toutes les matrices de gains ($d_i = $ $i$-ème élément diagonal)}
+\end{table}
+
+%==============================================================================
+\section{Résumé des Symboles Mathématiques}
+%==============================================================================
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}clc@{}}
+\toprule
+\textbf{Symbole} & \textbf{Définition} & \textbf{Dimension} \\
+\midrule
+$\mathbf{s}$ & Caractéristiques visuelles courantes & $\mathbb{R}^8$ \\
+$\mathbf{s}^*$ & Caractéristiques visuelles désirées & $\mathbb{R}^8$ \\
+$\mathbf{e} = \mathbf{s} - \mathbf{s}^*$ & Erreur visuelle brute & $\mathbb{R}^8$ \\
+$\mathbf{e}_r = \widehat{\mathbf{L}}_e^+ \mathbf{e}$ & Erreur réduite de Chaumette & $\mathbb{R}^6$ \\
+$\mathbf{L}_e$ & Matrice d'interaction (8D) & $\mathbb{R}^{8 \times 6}$ \\
+$\widehat{\mathbf{L}}_e$ & Estimation de $\mathbf{L}_e$ à $(\mathbf{s}^*, Z_0)$ & $\mathbb{R}^{8 \times 6}$ \\
+$\widehat{\mathbf{L}}_e^+$ & Pseudo-inverse de Moore-Penrose & $\mathbb{R}^{6 \times 8}$ \\
+$\mathbf{B}(Z)$ & Matrice système projetée & $\mathbb{R}^{6 \times 6}$ \\
+$\mathbf{B}_i$ & Matrices sommets du polytope TS & $\mathbb{R}^{6 \times 6}$ \\
+$\mathbf{F}_i$ & Gains PDC pour la règle $i$ & $\mathbb{R}^{6 \times 6}$ \\
+$\mathbf{P}$ & Matrice de Lyapunov (SDP) & $\mathbb{R}^{6 \times 6}$ \\
+$h_i(Z)$ & Fonctions d'appartenance TS & $\mathbb{R}$, $\sum h_i = 1$ \\
+$\alpha = 1/Z$ & Variable prémisse & $\alpha \in [\alpha_{min}, \alpha_{max}]$ \\
+$\mathbf{G}_{ij}$ & Matrices boucle fermée & $\mathbb{R}^{6 \times 6}$ \\
+$V(\mathbf{e}_r)$ & Fonction de Lyapunov quadratique & $\mathbb{R}^+$ \\
+$T_s$ & Période d'échantillonnage (discret) & $0.033$ s \\
+\bottomrule
+\end{tabular}
+\caption{Tableau récapitulatif de tous les symboles mathématiques}
+\end{table}
+
+%==============================================================================
+\section{Résultats Expérimentaux en Simulation Gazebo}
+%==============================================================================
+
+Les deux contrôleurs (continu et discret) ont été testés en simulation Gazebo avec un robot UR5e équipé d'une caméra au poignet, asservissant sur un cube rouge de $5\,\text{cm}$.
+
+\subsection{Résultats du Contrôleur Continu}
+
+La Figure~\ref{fig:cont_results} présente les commandes de vitesse et la fonction de Lyapunov pour le contrôleur continu TS-PDC-LMI. On observe une convergence rapide ($\approx 20\,\text{s}$) avec des vitesses lisses et une décroissance monotone de $V(t)$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{continuous_results.png}
+\caption{Contrôleur continu TS-PDC-LMI~: commandes de vitesse (gauche) et fonction de Lyapunov $V(t)$ avec sa dérivée estimée $\dot{V}$ (droite).}
+\label{fig:cont_results}
+\end{figure}
+
+\subsection{Résultats du Contrôleur Discret}
+
+La Figure~\ref{fig:disc_results} présente les résultats du contrôleur discret avec $T_s = 0{,}033\,\text{s}$. La convergence est plus lente ($\approx 45\,\text{s}$) car les gains discrets sont plus conservatifs. La différence de Lyapunov $\Delta V(k)$ est filtrée par une moyenne mobile exponentielle (EMA, $\alpha = 0{,}05$) pour atténuer le bruit de détection des caractéristiques amplifié par la matrice $\mathbf{P} \sim 10^6$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{discrete_results.png}
+\caption{Contrôleur discret TS-PDC-LMI~: commandes de vitesse (gauche) et fonction de Lyapunov $V(k)$ avec la différence filtrée $\Delta V$ (droite).}
+\label{fig:disc_results}
+\end{figure}
+
+Les deux contrôleurs convergent avec succès vers la configuration désirée, validant les conditions LMI de stabilité établies dans les sections précédentes.
+
+%==============================================================================
+\section{Références}
+%==============================================================================
+
+\begin{thebibliography}{9}
+
+\bibitem{chaumette2006}
+Chaumette, F., \& Hutchinson, S. (2006). Visual servo control. I. Basic approaches. \textit{IEEE Robotics \& Automation Magazine}, 13(4), 82--90.
+
+\bibitem{tanaka2001}
+Tanaka, K., \& Wang, H. O. (2001). \textit{Fuzzy Control Systems Design and Analysis: A Linear Matrix Inequality Approach}. John Wiley \& Sons.
+
+\bibitem{visp}
+Marchand, E., Spindler, F., \& Chaumette, F. (2005). ViSP for visual servoing: a generic software platform with a wide class of robot control skills. \textit{IEEE Robotics \& Automation Magazine}, 12(4), 40--52.
+
+\bibitem{boyd1994}
+Boyd, S., El Ghaoui, L., Feron, E., \& Balakrishnan, V. (1994). \textit{Linear Matrix Inequalities in System and Control Theory}. SIAM Studies in Applied Mathematics.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,5 @@
+path,flags,zerr0,zerr_final,zerr_max,zerr_max_ratio,t_zerr_max,v_z_final,q_path,max_abs_qd,png
+recorder_ibvs_classic_20260507_173349.csv,transient_z_divergence;large_final_vz;high_joint_rate,0.147671,0.001292,0.378901,2.56585,2.70132,-0.4,0.963739,0.441876,analysis_bad_runs_trajectories/ibvs_classic_z_joint_recorder_ibvs_classic_20260507_173349.png
+runs/recorder_ibvs_classic_20260602_141025.csv,high_joint_rate,0.139625,0.086384,0.192526,1.37888,1.36371,0.145682,1.13021,0.56384,analysis_bad_runs_trajectories/ibvs_classic_z_joint_runs_recorder_ibvs_classic_20260602_141025.png
+runs/recorder_ibvs_classic_20260602_140907.csv,high_joint_rate,0.139232,0.05691,0.159626,1.14647,1.38266,0.125002,1.40026,0.583271,analysis_bad_runs_trajectories/ibvs_classic_z_joint_runs_recorder_ibvs_classic_20260602_140907.png
+runs/recorder_ibvs_classic_20260602_144616.csv,large_joint_path,0.102865,0.030744,0.103915,1.01021,0.114739,0.001452,2.96736,0.090265,analysis_bad_runs_trajectories/ibvs_classic_z_joint_runs_recorder_ibvs_classic_20260602_144616.png

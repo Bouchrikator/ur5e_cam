@@ -69,7 +69,20 @@ public:
     nh_.param<double>("lambda", lambda_, 0.6);           // Control gain
     nh_.param<double>("max_linear_vel", max_lin_, 0.15);  // m/s
     nh_.param<double>("max_angular_vel", max_ang_, 0.2); // rad/s
+
+    // Adaptive Levenberg-Marquardt regularization of L+ (Tikhonov damping).
+    // The damped inverse caps the gain on the weakly-observed rotational
+    // singular directions (sigma_i/(sigma_i^2 + mu)) instead of amplifying
+    // pixel noise by 1/sigma_i. mu is scheduled with ||e|| so damping is high
+    // near convergence (small error, noise-dominated) and low far away:
+    //   mu = lm_mu_min + lm_mu0 * exp(-||e|| / lm_eps)
+    nh_.param<double>("lm_mu0",    lm_mu0_,    0.05);   // peak damping (near conv.)
+    nh_.param<double>("lm_mu_min", lm_mu_min_, 0.002);  // floor damping (far away)
+    nh_.param<double>("lm_eps",    lm_eps_,    0.20);   // ||e|| decay scale (norm.)
     nh_.param<double>("convergence_threshold", conv_thresh_, 12.0); // pixels - practical convergence
+    // Per-point, per-axis pixel convergence: EVERY one of the 8 errors
+    // (ex,ey for the 4 points) must be below this many pixels.
+    nh_.param<double>("convergence_threshold_px", conv_thresh_px_, 3.0);
     nh_.param<int>("max_lost_frames", max_lost_frames_, 15);
 
     // Target parameters
@@ -147,7 +160,9 @@ private:
   // IBVS parameters
   double lambda_;
   double max_lin_, max_ang_;
+  double lm_mu0_, lm_mu_min_, lm_eps_;  // adaptive LM damping schedule
   double conv_thresh_;
+  double conv_thresh_px_;
   double cube_size_;
   double desired_depth_;
 
@@ -322,10 +337,16 @@ private:
     // For each point (x, y) at depth Z:
     // L = | -1/Z   0    x/Z    xy      -(1+x²)   y  |
     //     |  0   -1/Z   y/Z   (1+y²)    -xy     -x  |
+    //
+    // FAIR-COMPARISON CHOICE: evaluate (x, y) at the DESIRED features s* (the
+    // "L*" interaction-matrix variant), so all three controllers (classic,
+    // TS-PDC, QMM) use the same desired feature coordinates. Only the error
+    // e = s_current - s* uses the live features; the depth Z remains the
+    // measured value as in each method's own depth handling.
     Eigen::MatrixXd L(8, 6);
     for (int i = 0; i < 4; i++) {
-      double x = s_current[i](0);
-      double y = s_current[i](1);
+      double x = s_star_[i](0);
+      double y = s_star_[i](1);
       
       // Row for x (horizontal)
       L(2*i, 0) = -1.0 / Z;
@@ -348,12 +369,17 @@ private:
     // L+ = V * S^-1 * U^T (SVD-based)
     Eigen::JacobiSVD<Eigen::MatrixXd> svd(L, Eigen::ComputeThinU | Eigen::ComputeThinV);
     
-    // Damped pseudo-inverse to handle near-singularities
-    double damping = 0.001;
+    // Adaptive Levenberg-Marquardt (Tikhonov) damped pseudo-inverse:
+    //   L+_mu = V * diag( sigma_i / (sigma_i^2 + mu) ) * U^T
+    // equivalent to v = -lambda (L^T L + mu I)^-1 L^T e. mu grows as the error
+    // shrinks so the ill-conditioned rotational DOFs (sigma ~ 1e-2) are not
+    // driven by pixel noise near convergence.
+    double e_norm = e.norm();
+    double mu = lm_mu_min_ + lm_mu0_ * std::exp(-e_norm / lm_eps_);
     Eigen::VectorXd s_vals = svd.singularValues();
     Eigen::VectorXd s_inv(s_vals.size());
     for (int i = 0; i < s_vals.size(); i++) {
-      s_inv(i) = s_vals(i) / (s_vals(i) * s_vals(i) + damping * damping);
+      s_inv(i) = s_vals(i) / (s_vals(i) * s_vals(i) + mu);
     }
     Eigen::MatrixXd L_pinv = svd.matrixV() * s_inv.asDiagonal() * svd.matrixU().transpose();
 
@@ -375,21 +401,38 @@ private:
     // The wz emerges naturally from the feature error and interaction matrix
     // No separate angle computation needed - this is the proper IBVS formulation
 
-    // Saturate velocities (same max for all angular)
-    vx = clamp(vx, max_lin_);
-    vy = clamp(vy, max_lin_);
-    vz = clamp(vz, max_lin_);
-    wx = clamp(wx, max_ang_);
-    wy = clamp(wy, max_ang_);
-    wz = clamp(wz, max_ang_);
+    // Direction-preserving (uniform) saturation. Independent per-axis clamping
+    // changes the direction of the twist when several components saturate at
+    // once, which destroys the -L+ e descent direction and causes limit-cycle
+    // oscillation. Instead, find the single scale factor that brings the most
+    // violating linear/angular component to its bound and scale the WHOLE
+    // twist, keeping it parallel to -lambda L+ e (only slower).
+    double max_lin_cmd = std::max({std::fabs(vx), std::fabs(vy), std::fabs(vz)});
+    double max_ang_cmd = std::max({std::fabs(wx), std::fabs(wy), std::fabs(wz)});
+    double scale = 1.0;
+    if (max_lin_cmd > max_lin_ && max_lin_cmd > 1e-9)
+      scale = std::min(scale, max_lin_ / max_lin_cmd);
+    if (max_ang_cmd > max_ang_ && max_ang_cmd > 1e-9)
+      scale = std::min(scale, max_ang_ / max_ang_cmd);
+    vx *= scale;  vy *= scale;  vz *= scale;
+    wx *= scale;  wy *= scale;  wz *= scale;
 
     // Check convergence
-    double error_px = computePixelError(e);
-    converged_ = (error_px < conv_thresh_);
+    // Per-point, per-axis: EVERY one of the 8 pixel errors (ex,ey for the 4
+    // points) must be below conv_thresh_px_. e is in normalized coordinates,
+    // so convert each component to pixels via fx_/fy_.
+    double error_px = computePixelError(e);  // RMS pixels (for logging/plots)
+    double max_abs_err_px = 0.0;
+    for (int i = 0; i < 4; i++) {
+      max_abs_err_px = std::max(max_abs_err_px, std::fabs(e(2*i)) * fx_);
+      max_abs_err_px = std::max(max_abs_err_px, std::fabs(e(2*i + 1)) * fy_);
+    }
+    converged_ = (max_abs_err_px < conv_thresh_px_);
 
     if (converged_) {
       vx = vy = vz = wx = wy = wz = 0.0;
-      ROS_INFO_THROTTLE(1.0, "CONVERGED! Error: %.2f px", error_px);
+      ROS_INFO_THROTTLE(1.0, "CONVERGED! max|e_axis|=%.2f px (all 8 < %.1f)",
+                        max_abs_err_px, conv_thresh_px_);
     }
 
     // Publish twist command
@@ -399,7 +442,7 @@ private:
     publishError(e, error_px, Z, vx, vy, vz, wx, wy, wz, s_vals.minCoeff());
 
     // Publish debug visualization
-    publishDebugImage(color, corners_px, centroid, e, Z, error_px);
+    publishDebugImage(color, corners_px, centroid, e, Z, max_abs_err_px);
 
     ROS_INFO_THROTTLE(0.5, "Z=%.3f err=%.1fpx v=(%.3f,%.3f,%.3f) w=(%.3f,%.3f,%.3f)",
                       Z, error_px, vx, vy, vz, wx, wy, wz);
@@ -735,8 +778,8 @@ private:
     cv::circle(debug, centroid, 5, cv::Scalar(255, 0, 255), -1);
 
     // Info panel
-    cv::rectangle(debug, cv::Point(5, 5), cv::Point(280, 130), cv::Scalar(0, 0, 0), -1);
-    cv::rectangle(debug, cv::Point(5, 5), cv::Point(280, 130), cv::Scalar(100, 100, 100), 1);
+    cv::rectangle(debug, cv::Point(5, 5), cv::Point(280, 210), cv::Scalar(0, 0, 0), -1);
+    cv::rectangle(debug, cv::Point(5, 5), cv::Point(280, 210), cv::Scalar(100, 100, 100), 1);
 
     int y = 22;
     cv::Scalar txt_color = converged_ ? cv::Scalar(0, 255, 0) : cv::Scalar(0, 255, 255);
@@ -746,7 +789,7 @@ private:
     y += 22;
 
     char buf[100];
-    snprintf(buf, sizeof(buf), "Error: %.1f px %s", err_px, converged_ ? "[CONVERGED]" : "");
+    snprintf(buf, sizeof(buf), "max|e_axis|: %.1f px %s", err_px, converged_ ? "[CONVERGED]" : "");
     cv::putText(debug, buf, cv::Point(10, y), cv::FONT_HERSHEY_SIMPLEX, 0.5, txt_color, 1);
     y += 22;
 
@@ -756,11 +799,18 @@ private:
 
     snprintf(buf, sizeof(buf), "Lambda: %.2f, Thresh: %.0f px", lambda_, conv_thresh_);
     cv::putText(debug, buf, cv::Point(10, y), cv::FONT_HERSHEY_SIMPLEX, 0.45, cv::Scalar(200, 200, 200), 1);
-    y += 20;
+    y += 22;
 
-    snprintf(buf, sizeof(buf), "e: (%.0f,%.0f) (%.0f,%.0f) (%.0f,%.0f) (%.0f,%.0f)",
-             e(0)*fx_, e(1)*fy_, e(2)*fx_, e(3)*fy_, e(4)*fx_, e(5)*fy_, e(6)*fx_, e(7)*fy_);
-    cv::putText(debug, buf, cv::Point(10, y), cv::FONT_HERSHEY_SIMPLEX, 0.35, cv::Scalar(180, 180, 180), 1);
+    // Per-point error readout (all 8 components, pixels)
+    for (int i = 0; i < 4; i++) {
+      double ex = e(2*i)     * fx_;
+      double ey = e(2*i + 1) * fy_;
+      bool ok = (std::fabs(ex) < conv_thresh_) && (std::fabs(ey) < conv_thresh_);
+      cv::Scalar pcol = ok ? cv::Scalar(0, 255, 0) : cv::Scalar(0, 200, 255);
+      snprintf(buf, sizeof(buf), "p%d:(%+.1f,%+.1f)%s", i, ex, ey, ok ? " ok" : "");
+      cv::putText(debug, buf, cv::Point(10, y), cv::FONT_HERSHEY_SIMPLEX, 0.42, pcol, 1);
+      y += 18;
+    }
 
     // Legend
     int lx = debug.cols - 120;

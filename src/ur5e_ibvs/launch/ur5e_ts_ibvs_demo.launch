@@ -16,11 +16,14 @@
     Where: λ_TS(Z) = h₁(Z)×λ₁ + h₂(Z)×λ₂
   -->
 
-  <!-- IBVS-related args -->
-  <arg name="image_topic"   default="/myur5e/wrist_camera/wrist_image_raw" />
+  <!-- Camera mode: "wrist" (default eye-in-hand D435) or "workspace" (fixed oblique camera) -->
+  <arg name="camera_mode" default="wrist" />
+
+  <!-- IBVS-related args — image topic switches based on camera_mode -->
+  <arg name="image_topic"   default="$(eval '/myur5e/wrist_camera/wrist_image_raw' if arg('camera_mode') == 'wrist' else '/myur5e/workspace_camera/workspace_image_raw')" />
   <arg name="servo_topic"   default="/servo_server/delta_twist_cmds" />
-  <!-- Use optical frame for ViSP velocities (Z forward toward scene) -->
-  <arg name="command_frame" default="d435_color_optical_frame" />
+  <!-- Command frame: wrist mode uses D435 optical frame, workspace mode uses workspace optical frame -->
+  <arg name="command_frame" default="$(eval 'd435_color_optical_frame' if arg('camera_mode') == 'wrist' else 'workspace_camera_optical_frame')" />
 
   <!-- Bridge args -->
   <arg name="start_twist_bridge" default="true" />
@@ -77,7 +80,8 @@
     <!-- ========================================== -->
     
     <!-- Premise variable bounds (depth Z) -->
-    <param name="Z_min" value="0.2" />             <!-- Minimum expected depth -->
+    <!-- NOTE: Z_max/Z_min ratio should be ≤ 2 for LMI stability conditions -->
+    <param name="Z_min" value="0.5" />             <!-- Minimum expected depth (ratio=2) -->
     <param name="Z_max" value="1.0" />             <!-- Maximum expected depth -->
     
     <!-- Local gains for each rule -->
